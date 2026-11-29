@@ -227,7 +227,7 @@
       "destination": "/pre-theatre/beetlejuice/index.html"
     },
     {
-      "source": "/((?!assets/|pre-theatre/|karaoke-food-drinks/).*)",
+      "source": "/((?!favicon|assets/|pre-theatre/|karaoke-food-drinks/).*)",
       "destination": "/index.html"
     }
   ],
