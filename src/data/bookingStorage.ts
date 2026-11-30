@@ -153,6 +153,10 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   announcement: 'Subterranean table reservations auto-confirmed instantly up to 1 hour before opening'
 };
 
+export const fetchSpecialOpenings = async (): Promise<string[]> => (await api('/api/system/special-openings')).dates;
+export const saveSpecialOpening = async (date: string, open: boolean): Promise<string[]> =>
+  (await api('/api/admin/special-openings/' + encodeURIComponent(date), writeOptions('PUT', {open}))).dates;
+
 export const fetchBlockedDates = async (): Promise<BlockedDateItem[]> => (await api('/api/system/blocked-dates')).data;
 
 export const addBlockedDate = async (data: {blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string}): Promise<BlockedDateItem[]> => {

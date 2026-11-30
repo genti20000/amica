@@ -1,3 +1,4 @@
+import { isTableServiceDate } from '../lib/specialOpening.js';
 import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft,
@@ -17,6 +18,7 @@ import { isFullDay } from '../lib/tableBlocks.js';
 
 interface MonthlyCalendarWidgetProps {
   blockedDates: BlockedDateItem[];
+  specialOpenings: string[];
   bookings: BookingConfirmation[];
   onBlockDate: (dateStr: string) => void;
   onUnblockDate: (id: number, dateStr: string) => void;
@@ -25,6 +27,7 @@ interface MonthlyCalendarWidgetProps {
 
 export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
   blockedDates,
+  specialOpenings,
   bookings,
   onBlockDate,
   onUnblockDate,
@@ -119,8 +122,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
   const selectedDayInfo = useMemo(() => {
     if (!selectedDayDetail) return null;
     const dateObj = new Date(selectedDayDetail + 'T00:00:00');
-    const dayOfWeek = dateObj.getDay(); // 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
-    const isClosedSchedule = dayOfWeek === 0 || dayOfWeek === 1 || dayOfWeek === 2;
+    const isClosedSchedule = !isTableServiceDate(selectedDayDetail, specialOpenings);
 
     const blocks = blockedDates.filter((b) => b.blocked_date === selectedDayDetail);
     const block = blocks.find(isFullDay) || blocks[0];
@@ -136,7 +138,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
       dayBookings,
       totalCovers
     };
-  }, [selectedDayDetail, blockedDates, bookings]);
+  }, [selectedDayDetail, blockedDates, bookings, specialOpenings]);
 
   return (
     <div className="bg-gradient-to-b from-[#180307] to-[#100204] border border-[#DFBE7B]/30 rounded-2xl p-5 sm:p-7 shadow-2xl space-y-5">
@@ -225,7 +227,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
           {calendarDays.map((cell, idx) => {
             const isToday = cell.dateStr === todayStr;
             const dayOfWeek = cell.dayOfWeek; // 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
-            const isClosedSchedule = dayOfWeek === 0 || dayOfWeek === 1 || dayOfWeek === 2;
+            const isClosedSchedule = !isTableServiceDate(cell.dateStr, specialOpenings);
 
             const block = blockedDates.find((b) => b.blocked_date === cell.dateStr);
             const dayBookings = bookings.filter((b) => b.formData.date === cell.dateStr);
@@ -296,7 +298,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
 
                 {/* Bottom Row: Quick Action Indicator */}
                 <div className="text-[9px] font-sans text-[#DFBE7B]/50 group-hover:text-[#FFEAA7] flex items-center justify-between pt-1 border-t border-[#DFBE7B]/10">
-                  <span>{isClosedSchedule ? 'Wed-Sat' : '17:00-03:00'}</span>
+                  <span>{isClosedSchedule ? '—' : '17:00-03:00'}</span>
                   <span className="opacity-0 group-hover:opacity-100 transition-opacity font-bold text-[#DFBE7B]">
                     Manage →
                   </span>
@@ -339,7 +341,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
                 <div className="bg-[#140306] border border-[#DFBE7B]/30 rounded-lg p-3">
                   <span className="text-[10px] uppercase text-[#DFBE7B]/70 block font-semibold">Schedule Status</span>
                   <p className="font-bold text-sm text-[#FDFBF7] mt-0.5">
-                    {selectedDayInfo.isClosedSchedule ? 'Standard Closed (Sun-Tue)' : 'Open Service (Wed-Sat)'}
+                    {selectedDayInfo.isClosedSchedule ? 'Standard Closed (Sun-Tue)' : 'Open Service'}
                   </p>
                 </div>
 

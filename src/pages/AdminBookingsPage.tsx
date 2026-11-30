@@ -14,6 +14,8 @@ import {
   fetchDatabaseStatus,
   resetBookings,
   fetchBlockedDates,
+  fetchSpecialOpenings,
+  saveSpecialOpening,
   addBlockedDate,
   removeBlockedDate,
   fetchSystemSettings,
@@ -81,6 +83,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
   const [isDbExplorerOpen, setIsDbExplorerOpen] = useState(false);
 
   // Blocked Dates & System Settings state
+  const [specialOpenings, setSpecialOpenings] = useState<string[] | null>(null);
   const [blockedDates, setBlockedDates] = useState<BlockedDateItem[]>([]);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
@@ -144,6 +147,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
       const sSettings = await fetchSystemSettings();
       setSystemSettings(sSettings);
+      try { setSpecialOpenings(await fetchSpecialOpenings()); } catch { setSpecialOpenings(null); }
     } catch {
       setBookings([]); showToast('Could not load reservations. Please sign in again or retry.'); throw new Error('Could not load reservations.');
     }
@@ -924,6 +928,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
           {roomView ? <KaraokeRoomCalendar onSelect={handleSelectBooking} onSaved={()=>{void loadData().catch(()=>{});}}/> : <AdminCalendarView
             bookings={bookings}
             blockedDates={blockedDates}
+            specialOpenings={specialOpenings}
+            onSetSpecialOpening={async (date, open) => { setSpecialOpenings(await saveSpecialOpening(date, open)); }}
             onSelectBooking={handleSelectBooking}
             onAddBookingForDate={(dateStr) => {
               setNewBooking((prev) => ({ ...prev, date: dateStr }));
@@ -967,6 +973,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
           {/* Visual Monthly Calendar Widget */}
           <MonthlyCalendarWidget
             blockedDates={blockedDates}
+            specialOpenings={specialOpenings ?? []}
             bookings={bookings}
             onBlockDate={(dateStr) => {
               setNewBlock((prev) => ({ ...prev, date: dateStr }));

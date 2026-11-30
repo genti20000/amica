@@ -22,9 +22,13 @@ import {
   removeBlockedDate,
   isDateBlocked,
   getVenueSettings,
+  getSpecialOpenings,
+  setSpecialOpening,
+  specialOpeningPrefix,
   updateVenueSettingsBatch,
   db
 } from './server/db.js';
+import { isSpecialOpeningDate } from './src/lib/specialOpening.js';
 import { serviceInstant } from './src/lib/serviceTime.js';
 import {
   sendReservationEmail,
@@ -67,7 +71,7 @@ async function configureServer() {
   });
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
-    const publicRead = req.method === 'GET' && ['/health', '/system/settings', '/system/blocked-dates', '/bookings/payment-status','/karaoke/availability'].includes(req.path);
+    const publicRead = req.method === 'GET' && ['/health', '/system/settings', '/system/special-openings', '/system/blocked-dates', '/bookings/payment-status','/karaoke/availability'].includes(req.path);
     const publicWrite = req.method === 'POST' && ['/bookings', '/bookings/karaoke/checkout', '/bookings/karaoke/cancel-checkout', '/stripe/webhook'].includes(req.path);
     if (publicRead || publicWrite) return next();
     const cookie = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('amica_admin='))?.slice(12) || '';
@@ -205,10 +209,14 @@ async function configureServer() {
       const date = new Date(formData.date + 'T12:00:00Z');
       const todayLondon = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
       if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== formData.date ||
-          formData.date < todayLondon || ![3,4,5,6].includes(date.getUTCDay())) {
-        return res.status(400).json({ success: false, error: 'Choose a Wednesday to Saturday service date from today onwards.' });
+          formData.date < todayLondon) {
+        return res.status(400).json({ success: false, error: 'Choose a service date from today onwards.' });
       }
       const karaoke=formData.seatingArea==='Karaoke Room';
+      if (!karaoke && isSpecialOpeningDate(formData.date) &&
+          serviceInstant(formData.date,formData.timeSlot)+7200000>serviceInstant(formData.date,'03:00')) {
+        return res.status(400).json({success:false,error:'Choose a start time no later than 01:00 for this special opening.'});
+      }
       const hours=Number(formData.durationHours??2);
       if(karaoke && (guests<8 || guests>15 || !Number.isInteger(hours) || hours<2 || hours>10 ||
         serviceInstant(formData.date,formData.timeSlot)<Date.now() ||
@@ -495,8 +503,8 @@ async function configureServer() {
       }
       const date = new Date(formData.date + 'T12:00:00Z');
       const todayLondon = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== formData.date || formData.date < todayLondon || ![3,4,5,6].includes(date.getUTCDay()) || !['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00'].includes(formData.timeSlot)) {
-        return res.status(400).json({ success: false, error: 'Please select an available Wednesday to Saturday service date and time.' });
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== formData.date || formData.date < todayLondon || !['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00'].includes(formData.timeSlot)) {
+        return res.status(400).json({ success: false, error: 'Please select an available service date and time.' });
       }
 
       const durationHours = isKaraokeBooking ? Number(formData.durationHours ?? 2) : 2;
@@ -732,6 +740,29 @@ async function configureServer() {
     }
   });
 
+  app.get('/api/system/special-openings', async (_req, res) => {
+    try {
+      res.json({success:true, dates:await getSpecialOpenings()});
+    } catch {
+      res.status(503).json({success:false,error:'Special opening dates could not be loaded.'});
+    }
+  });
+
+  app.put('/api/admin/special-openings/:date', async (req, res) => {
+    const date = req.params.date;
+    const open = req.body?.open;
+    const today = new Date().toLocaleDateString('en-CA', {timeZone:'Europe/London'});
+    if (!isSpecialOpeningDate(date) || date < today || typeof open !== 'boolean') {
+      return res.status(400).json({success:false,error:'Choose a Sunday, Monday or Tuesday from today onwards.'});
+    }
+    try {
+      await setSpecialOpening(date, open);
+      res.json({success:true, dates:await getSpecialOpenings()});
+    } catch (error) {
+      res.status(error instanceof BookingValidationError ? 409 : 503).json({success:false,error:error instanceof BookingValidationError ? error.message : 'Could not update this opening. Please try again.'});
+    }
+  });
+
   // Get venue / system settings
   app.get('/api/system/settings', async (req, res) => {
     try {
@@ -746,7 +777,7 @@ async function configureServer() {
   app.post('/api/system/settings', async (req, res) => {
     try {
       const { settings, actor } = req.body;
-      if (!settings || typeof settings !== 'object') {
+      if (!settings || typeof settings !== 'object' || Object.keys(settings).some(key => key.startsWith(specialOpeningPrefix))) {
         return res.status(400).json({ success: false, error: 'Settings object is required' });
       }
       const updated = await updateVenueSettingsBatch(settings, actor || 'MAÎTRE_D_ADMIN');

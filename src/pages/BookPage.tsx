@@ -1,3 +1,4 @@
+import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
 import { appliesToKaraoke, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -6,6 +7,7 @@ import {
   saveBooking,
   fetchBlockedDates,
   fetchSystemSettings,
+  fetchSpecialOpenings,
   BlockedDateItem,
   SystemSettings,
   DEFAULT_SETTINGS
@@ -49,6 +51,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     specialOccasion: 'Casual Dining & Drinks'
   });
 
+  const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDateItem[]>([]);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [availabilityReady, setAvailabilityReady] = useState(false);
@@ -88,14 +91,15 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchBlockedDates(), fetchSystemSettings()]).then(([dates, s]) => {
+    Promise.all([fetchBlockedDates(), fetchSystemSettings(), isKaraokeBooking ? Promise.resolve([]) : fetchSpecialOpenings()]).then(([dates, s, openings]) => {
       if (!active) return;
       setBlockedDates(dates);
       setSettings(s);
+      setSpecialOpenings(openings);
       setAvailabilityReady(true);
     }).catch(() => { if (active) setErrorMessage('Availability could not be loaded. Please refresh before booking.'); });
     return () => { active = false; };
-  }, []);
+  }, [isKaraokeBooking]);
   useEffect(() => {
     if (isKaraokeBooking) return;
     const refreshClock = () => setAvailabilityNow(Date.now());
@@ -150,16 +154,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     });
   }, [formData.date]);
 
-  // Day of week check: Open Wednesday (3), Thursday (4), Friday (5), Saturday (6). Closed Sun (0), Mon (1), Tue (2).
-  const selectedDayOfWeek = useMemo(() => {
-    if (!formData.date) return -1;
-    const dateObj = new Date(formData.date + 'T00:00:00');
-    return dateObj.getDay(); // 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
-  }, [formData.date]);
-
-  const isClosedDay = useMemo(() => {
-    return selectedDayOfWeek === 0 || selectedDayOfWeek === 1 || selectedDayOfWeek === 2;
-  }, [selectedDayOfWeek]);
+  const isClosedDay = !isTableServiceDate(formData.date, isKaraokeBooking ? [] : specialOpenings);
 
   // A partial dining closure does not disable the service date.
   const mainSlotBlock = (date: string, slot: string) => findTableBlock(blockedDates,date,slot,120);
@@ -261,7 +256,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     if (!formData.name.trim() || !formData.phone.trim()) return;
 
     if (isClosedDay) {
-      setErrorMessage('AMICA SOHO is closed on the selected date. Opening times are Wednesday to Saturday from 5:00 PM to 3:00 AM.');
+      setErrorMessage('AMICA SOHO is closed on the selected date. Please choose an available date.');
       return;
     }
 
@@ -311,7 +306,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
           {isKaraokeBooking ? <>Karaoke Room Booking<span className="block mt-1 text-[10px] sm:text-xs font-sans font-medium tracking-[0.28em] text-[#E8CCA0]">AMICA SOHO</span></> : <>Reserve a Table at <span className="text-[#E8CCA0]">AMICA SOHO</span></>}
         </h1>
         <p className="text-xs text-[#DFBE7B]/85 font-sans">
-          Wednesday – Saturday · 5:00 PM – 3:00 AM
+          Usually Wednesday – Saturday · 5:00 PM – 3:00 AM
         </p>
         {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 2-hour minimum</p>}
         {isKaraokeBooking && <a href="/?book=true" className="inline-flex min-h-10 items-center text-xs text-[#DFBE7B] underline underline-offset-4 hover:text-[#FFEAA7]">Looking for a table? Book here</a>}
@@ -384,7 +379,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 <span>Venue Closed on Selected Date</span>
               </div>
               <p className="text-[#FDFBF7] text-xs leading-relaxed">
-                AMICA SOHO is open Wednesday to Saturday (5:00 PM to 3:00 AM). Please select a Wednesday, Thursday, Friday, or Saturday.
+                Please choose an available date in the calendar.
               </p>
             </div>
           )}
@@ -475,7 +470,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 {pickerDays.map((cell, idx) => {
                   const isSelected = cell.dateStr === formData.date;
                   const isPast = cell.dateStr < todayStr;
-                  const isClosedSchedule = cell.dayOfWeek === 0 || cell.dayOfWeek === 1 || cell.dayOfWeek === 2; // Closed Sun, Mon, Tue
+                  const isClosedSchedule = !isTableServiceDate(cell.dateStr, isKaraokeBooking ? [] : specialOpenings);
                   const isBlocked = relevantBlocks.some((b) => b.blocked_date === cell.dateStr && (isKaraokeBooking || isFullDay(b)));
 
                   return (

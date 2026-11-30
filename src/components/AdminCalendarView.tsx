@@ -17,11 +17,14 @@ import {
 } from 'lucide-react';
 import { BookingConfirmation } from '../types';
 import { BlockedDateItem } from '../data/bookingStorage';
+import { isSpecialOpeningDate, isTableServiceDate } from '../lib/specialOpening.js';
 import { isFullDay, findTableBlock } from '../lib/tableBlocks.js';
 
 interface AdminCalendarViewProps {
   bookings: BookingConfirmation[];
   blockedDates: BlockedDateItem[];
+  specialOpenings: string[] | null;
+  onSetSpecialOpening: (date: string, open: boolean) => Promise<void>;
   onSelectBooking: (booking: BookingConfirmation) => void;
   onAddBookingForDate: (dateStr: string) => void;
   onBlockDate: (dateStr: string) => void;
@@ -30,6 +33,8 @@ interface AdminCalendarViewProps {
 export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
   bookings,
   blockedDates,
+  specialOpenings,
+  onSetSpecialOpening,
   onSelectBooking,
   onAddBookingForDate,
   onBlockDate
@@ -37,7 +42,9 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('day');
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const [openingBusy, setOpeningBusy] = useState(false);
+  const [openingFeedback, setOpeningFeedback] = useState<{date:string; message:string; error:boolean}>();
+  const todayStr = new Date().toLocaleDateString('en-CA', {timeZone:'Europe/London'});
 
   // Time slots for Day View timeline
   const timeSlots = [
@@ -69,7 +76,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
     return `${y}-${m}-${d}`;
   }, [currentDate]);
 
-  // Service week calculation (Wednesday through Saturday)
+  // Start on the first regular service day and include all seven days.
   const weekDays = useMemo(() => {
     const curr = new Date(currentDate);
     const daysSinceWednesday = (curr.getDay() + 4) % 7;
@@ -77,26 +84,25 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
     wednesday.setDate(curr.getDate() - daysSinceWednesday);
 
     const days = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 7; i++) {
       const d = new Date(wednesday);
       d.setDate(wednesday.getDate() + i);
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const dateNum = String(d.getDate()).padStart(2, '0');
       const dateStr = `${y}-${m}-${dateNum}`;
-      const dow = d.getDay(); // 0 = Sun, 1 = Mon, ...
 
       days.push({
         dateObj: d,
         dateStr,
         dayName: d.toLocaleDateString('en-US', { weekday: 'short' }),
         formattedDate: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-        isClosedSchedule: dow === 0 || dow === 1 || dow === 2, // Closed Sun, Mon, Tue
+        isClosedSchedule: !isTableServiceDate(dateStr, specialOpenings ?? []),
         isToday: dateStr === todayStr
       });
     }
     return days;
-  }, [currentDate, todayStr]);
+  }, [currentDate, todayStr, specialOpenings]);
 
   // Month Days calculation
   const monthDays = useMemo(() => {
@@ -184,7 +190,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
             </h3>
           </div>
           <p className="text-xs text-[#DFBE7B]/80 font-sans mt-0.5">
-            Live bookings and availability · Wednesday to Saturday
+            Live bookings, closures and special openings
           </p>
         </div>
 
@@ -281,7 +287,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                 )}
               </div>
               <p className="text-[#DFBE7B]/80 text-[11px]">
-                Schedule: {dayBlocks.length ? dayBlocks.map(b => isFullDay(b) ? 'Full evening closed' : `${b.start_time}–${b.end_time}${b.scope === 'main' ? ' (Main AMICA)' : ''}`).join(' · ') : 'Wed–Sat Open Hours (17:00 – 03:00)'}
+                Schedule: {dayBlocks.length ? dayBlocks.map(b => isFullDay(b) ? 'Full evening closed' : `${b.start_time}–${b.end_time}${b.scope === 'main' ? ' (Main AMICA)' : ''}`).join(' · ') : specialOpenings?.includes(currentDateStr) ? 'Special opening (17:00 – 03:00)' : isSpecialOpeningDate(currentDateStr) ? 'Normally closed' : 'Regular hours (17:00 – 03:00)'}
               </p>
             </div>
 
@@ -296,14 +302,40 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
               </div>
 
               <button
+                disabled={!isTableServiceDate(currentDateStr, specialOpenings ?? []) || dayBlocks.some(isFullDay)}
                 onClick={() => onAddBookingForDate(currentDateStr)}
-                className="px-3.5 py-2 rounded bg-gradient-to-r from-[#C5A059] to-[#DFBE7B] text-[#120205] font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md"
+                className="px-3.5 py-2 rounded bg-gradient-to-r from-[#C5A059] to-[#DFBE7B] text-[#120205] font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ New Res</span>
               </button>
             </div>
           </div>
+
+          {isSpecialOpeningDate(currentDateStr) && currentDateStr >= todayStr && (
+            <section aria-label="Special opening" className="rounded-lg border border-[#DFBE7B]/30 bg-[#140306] p-4 text-sm">
+              <h3 className="font-semibold">Special opening</h3>
+              <p className="my-2 text-[#DFBE7B]">Open this date for table reservations from 17:00 until 03:00 the next morning.</p>
+              {specialOpenings === null ? <p>Special opening controls are unavailable. Refresh the admin to retry.</p> :
+                <button type="button" disabled={openingBusy || (!specialOpenings.includes(currentDateStr) && dayBlocks.some(isFullDay))}
+                  className="min-h-11 rounded border border-[#DFBE7B]/60 px-4 disabled:opacity-50"
+                  onClick={async () => {
+                    const open = !specialOpenings.includes(currentDateStr);
+                    setOpeningBusy(true);
+                    setOpeningFeedback(undefined);
+                    try {
+                      await onSetSpecialOpening(currentDateStr, open);
+                      setOpeningFeedback({date:currentDateStr,message:open ? 'Date opened for table bookings.' : 'Special opening removed.',error:false});
+                    } catch (error) {
+                      setOpeningFeedback({date:currentDateStr,message:error instanceof Error ? error.message : 'Could not update this date.',error:true});
+                    } finally { setOpeningBusy(false); }
+                  }}>
+                  {openingBusy ? 'Saving…' : specialOpenings.includes(currentDateStr) ? 'Remove special opening' : 'Open this date'}
+                </button>}
+              {dayBlocks.some(isFullDay) && <p className="mt-2">A full evening block is in effect for this date.</p>}
+              {openingFeedback?.date === currentDateStr && <p className="mt-2" role={openingFeedback.error ? 'alert' : 'status'}>{openingFeedback.message}</p>}
+            </section>
+          )}
 
           {/* Timeline Slots */}
           <div className="space-y-2">
@@ -364,7 +396,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
       )}
 
       {/* =========================================================================
-          VIEW MODE 2: WEEK VIEW (WEDNESDAY–SATURDAY)
+          VIEW MODE 2: WEEK VIEW
          ========================================================================= */}
       {viewMode === 'week' && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -498,8 +530,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
           <div className="grid grid-cols-7 gap-1.5">
             {monthDays.map((cell, idx) => {
               const isToday = cell.dateStr === todayStr;
-              const dow = cell.dayOfWeek;
-              const isClosedSchedule = dow === 0 || dow === 1 || dow === 2;
+              const isClosedSchedule = !isTableServiceDate(cell.dateStr, specialOpenings ?? []);
 
               const block = blockedDates.find((b) => b.blocked_date === cell.dateStr);
               const cellBookings = bookings.filter((b) => b.formData.date === cell.dateStr);
@@ -555,7 +586,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                   </div>
 
                   <div className="text-[9px] font-sans text-[#DFBE7B]/50 group-hover:text-[#FFEAA7] flex items-center justify-between pt-1 border-t border-[#DFBE7B]/10">
-                    <span>{isClosedSchedule ? 'Wed-Sat' : '17:00-03:00'}</span>
+                    <span>{isClosedSchedule ? '—' : '17:00-03:00'}</span>
                     <span className="font-bold text-[#DFBE7B]">Day →</span>
                   </div>
                 </div>
