@@ -1,3 +1,4 @@
+import { tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { validWindow } from '../lib/tableBlocks.js';
 import { KaraokeRoomCalendar } from '../components/KaraokeRoomCalendar';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -16,6 +17,8 @@ import {
   fetchBlockedDates,
   fetchSpecialOpenings,
   saveSpecialOpening,
+  fetchTableOpeningTimes,
+  saveTableOpeningTime,
   addBlockedDate,
   removeBlockedDate,
   fetchSystemSettings,
@@ -84,6 +87,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
   // Blocked Dates & System Settings state
   const [specialOpenings, setSpecialOpenings] = useState<string[] | null>(null);
+  const [tableOpeningTimes,setTableOpeningTimes] = useState<Record<string,string> | null>(null);
   const [blockedDates, setBlockedDates] = useState<BlockedDateItem[]>([]);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
@@ -147,7 +151,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
       const sSettings = await fetchSystemSettings();
       setSystemSettings(sSettings);
-      try { setSpecialOpenings(await fetchSpecialOpenings()); } catch { setSpecialOpenings(null); }
+      try { const [dates,times]=await Promise.all([fetchSpecialOpenings(),fetchTableOpeningTimes()]); setSpecialOpenings(dates); setTableOpeningTimes(times); } catch { setSpecialOpenings(null); setTableOpeningTimes(null); }
     } catch {
       setBookings([]); showToast('Could not load reservations. Please sign in again or retry.'); throw new Error('Could not load reservations.');
     }
@@ -300,7 +304,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     try {
     e.preventDefault();
     if (!newBlock.date || !newBlock.reason) return;
-    if (!newBlock.isFullDay && !validWindow(newBlock.startTime,newBlock.endTime)) { showToast('Choose a valid period between 17:00 and 03:00. End must be after start.'); return; }
+    if (!newBlock.isFullDay && !validWindow(newBlock.startTime,newBlock.endTime)) { showToast('Choose a valid period between 12:00 and 03:00. End must be after start.'); return; }
 
     try {
       const updated = await addBlockedDate({
@@ -930,6 +934,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
             blockedDates={blockedDates}
             specialOpenings={specialOpenings}
             onSetSpecialOpening={async (date, open) => { setSpecialOpenings(await saveSpecialOpening(date, open)); }}
+            tableOpeningTimes={tableOpeningTimes}
+            onSetOpeningTime={async (date,time) => { setTableOpeningTimes(await saveTableOpeningTime(date,time)); }}
             onSelectBooking={handleSelectBooking}
             onAddBookingForDate={(dateStr) => {
               setNewBooking((prev) => ({ ...prev, date: dateStr }));
@@ -974,6 +980,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
           <MonthlyCalendarWidget
             blockedDates={blockedDates}
             specialOpenings={specialOpenings ?? []}
+            tableOpeningTimes={tableOpeningTimes ?? {}}
             bookings={bookings}
             onBlockDate={(dateStr) => {
               setNewBlock((prev) => ({ ...prev, date: dateStr }));
@@ -1739,31 +1746,14 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
               </div>
 
               <div>
-                <label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold">Service Time Slot (5pm to 3am)</label>
+                <label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold">Service Time Slot</label>
                 <select
                   value={newBooking.timeSlot}
                   onChange={(e) => setNewBooking({ ...newBooking, timeSlot: e.target.value })}
                   className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs text-[#FDFBF7]"
                 >
-                  <option value="17:00">17:00 – Opening Aperitivo Hour</option>
-                  <option value="17:30">17:30 – Spritz & Early Cicchetti</option>
-                  <option value="18:00">18:00 – Golden Hour Aperitivo</option>
-                  <option value="18:30">18:30 – Twilight Cocktails & Cicchetti</option>
-                  <option value="19:00">19:00 – Prime Vault Dining & Drinks</option>
-                  <option value="19:30">19:30 – Dinner & Fine Wine Service</option>
-                  <option value="20:00">20:00 – Prime Dinner & Cocktails</option>
-                  <option value="20:30">20:30 – Vinyl Jazz & Dining</option>
-                  <option value="21:00">21:00 – Late Dinner & Vinyl Selectors</option>
-                  <option value="21:30">21:30 – Late Evening Banquette</option>
-                  <option value="22:00">22:00 – Nightcap & Ambient Jazz</option>
-                  <option value="22:30">22:30 – Late Night Vault Sessions</option>
-                  <option value="23:00">23:00 – Midnight Vinyl & Digestivi</option>
-                  <option value="23:30">23:30 – Vault Beats & Cocktails</option>
-                  <option value="00:00">00:00 – Subterranean Midnight Service</option>
-                  <option value="00:30">00:30 – Late Night Selectors</option>
-                  <option value="01:00">01:00 – Deep Night Sanctuary</option>
-                  <option value="01:30">01:30 – Late Night Vault Sanctuary</option>
-                  <option value="02:00">02:00 – Final Service Cocktail Seating</option>
+                  {!tableStartSlots(newBooking.date,tableOpeningTimes??{},true).includes(newBooking.timeSlot) && <option value={newBooking.timeSlot} disabled>{newBooking.timeSlot} – Outside opening hours</option>}
+                  {tableStartSlots(newBooking.date,tableOpeningTimes??{},true).map(time=><option key={time} value={time}>{time}</option>)}
                 </select>
               </div>
 

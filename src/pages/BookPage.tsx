@@ -1,3 +1,4 @@
+import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
 import { appliesToKaraoke, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
@@ -8,6 +9,7 @@ import {
   fetchBlockedDates,
   fetchSystemSettings,
   fetchSpecialOpenings,
+  fetchTableOpeningTimes,
   BlockedDateItem,
   SystemSettings,
   DEFAULT_SETTINGS
@@ -52,6 +54,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   });
 
   const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);
+  const [tableOpeningTimes,setTableOpeningTimes] = useState<Record<string,string>>({});
   const [blockedDates, setBlockedDates] = useState<BlockedDateItem[]>([]);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [availabilityReady, setAvailabilityReady] = useState(false);
@@ -91,11 +94,12 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchBlockedDates(), fetchSystemSettings(), isKaraokeBooking ? Promise.resolve([]) : fetchSpecialOpenings()]).then(([dates, s, openings]) => {
+    Promise.all([fetchBlockedDates(), fetchSystemSettings(), isKaraokeBooking ? Promise.resolve([]) : fetchSpecialOpenings(), isKaraokeBooking ? Promise.resolve({}) : fetchTableOpeningTimes()]).then(([dates, s, openings, times]) => {
       if (!active) return;
       setBlockedDates(dates);
       setSettings(s);
       setSpecialOpenings(openings);
+      setTableOpeningTimes(times);
       setAvailabilityReady(true);
     }).catch(() => { if (active) setErrorMessage('Availability could not be loaded. Please refresh before booking.'); });
     return () => { active = false; };
@@ -177,7 +181,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const cutoffHours = Number(settings.cutoff_hours ?? 1);
   const cutoffMs = (Number.isFinite(cutoffHours) && cutoffHours >= 0 ? cutoffHours : 1) * 3600000;
   const mainAvailableSlots = !isKaraokeBooking && availabilityReady && !isClosedDay
-    ? allTimeSlots.filter(slot => !mainSlotBlock(formData.date, slot) &&
+    ? tableStartSlots(formData.date,tableOpeningTimes).filter(slot => !mainSlotBlock(formData.date, slot) &&
         serviceInstant(formData.date, slot) >= availabilityNow + cutoffMs)
     : [];
   const mainTimeUnavailable = !isKaraokeBooking && !mainAvailableSlots.includes(formData.timeSlot);
@@ -371,6 +375,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             <input type="hidden" name="date" value={formData.date} />
           </div>
 
+          {!isKaraokeBooking && availabilityReady && !isClosedDay && tableOpeningTime(formData.date,tableOpeningTimes)!=='17:00' && (
+            <p className="text-[#DFBE7B] text-sm font-sans" role="status">Special hours for this date: {tableOpeningTime(formData.date,tableOpeningTimes)} – 03:00 (next morning).</p>
+          )}
           {/* Closed Day Notice */}
           {isClosedDay && (
             <div className="bg-[#2D0911] border border-amber-500/60 rounded-xl p-3 text-xs font-sans space-y-0.5 shadow-lg animate-fadeIn">

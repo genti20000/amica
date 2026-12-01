@@ -25,10 +25,13 @@ import {
   getSpecialOpenings,
   setSpecialOpening,
   specialOpeningPrefix,
+  getTableOpeningTimes,
+  setTableOpeningTime,
   updateVenueSettingsBatch,
   db
 } from './server/db.js';
-import { isSpecialOpeningDate } from './src/lib/specialOpening.js';
+import { isSpecialOpeningDate, serviceWeekday } from './src/lib/specialOpening.js';
+import { openingTimePrefix, validOpeningTime, tableStartSlots } from './src/lib/tableOpeningTimes.js';
 import { serviceInstant } from './src/lib/serviceTime.js';
 import {
   sendReservationEmail,
@@ -71,7 +74,7 @@ async function configureServer() {
   });
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
-    const publicRead = req.method === 'GET' && ['/health', '/system/settings', '/system/special-openings', '/system/blocked-dates', '/bookings/payment-status','/karaoke/availability'].includes(req.path);
+    const publicRead = req.method === 'GET' && ['/health', '/system/settings', '/system/special-openings', '/system/table-opening-times', '/system/blocked-dates', '/bookings/payment-status','/karaoke/availability'].includes(req.path);
     const publicWrite = req.method === 'POST' && ['/bookings', '/bookings/karaoke/checkout', '/bookings/karaoke/cancel-checkout', '/stripe/webhook'].includes(req.path);
     if (publicRead || publicWrite) return next();
     const cookie = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('amica_admin='))?.slice(12) || '';
@@ -196,7 +199,7 @@ async function configureServer() {
         return res.status(400).json({ success: false, error: 'Enter a guest name and phone number.' });
       }
       const guests = Number(formData.guests);
-      const validSlots = ['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00','01:30','02:00'];
+      const validSlots = tableStartSlots('2000-01-01', {'2000-01-01':formData.seatingArea==='Karaoke Room'?'17:00':'12:00'},true);
       if (!Number.isInteger(guests) || guests < 1 || guests > 20 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(formData.date || '') || !validSlots.includes(formData.timeSlot) ||
           (!!formData.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email) || formData.email.length > 128)) ||
@@ -503,7 +506,7 @@ async function configureServer() {
       }
       const date = new Date(formData.date + 'T12:00:00Z');
       const todayLondon = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== formData.date || formData.date < todayLondon || !['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00'].includes(formData.timeSlot)) {
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== formData.date || formData.date < todayLondon || !tableStartSlots('2000-01-01',{'2000-01-01':'12:00'}).includes(formData.timeSlot)) {
         return res.status(400).json({ success: false, error: 'Please select an available service date and time.' });
       }
 
@@ -763,6 +766,18 @@ async function configureServer() {
     }
   });
 
+  app.get('/api/system/table-opening-times', async (_req,res)=>{
+    try { res.json({success:true,openingTimes:await getTableOpeningTimes()}); }
+    catch { res.status(503).json({success:false,error:'Opening times could not be loaded.'}); }
+  });
+  app.put('/api/admin/table-opening-times/:date', async (req,res)=>{
+    const date=req.params.date,time=req.body?.time;
+    const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
+    if(serviceWeekday(date)===null || date<today || !validOpeningTime(time)) return res.status(400).json({success:false,error:'Choose a valid future service date and half-hour opening time.'});
+    try { await setTableOpeningTime(date,time); res.json({success:true,openingTimes:await getTableOpeningTimes()}); }
+    catch(error){ res.status(error instanceof BookingValidationError?409:503).json({success:false,error:error instanceof BookingValidationError?error.message:'Could not save opening hours. Please try again.'}); }
+  });
+
   // Get venue / system settings
   app.get('/api/system/settings', async (req, res) => {
     try {
@@ -777,7 +792,7 @@ async function configureServer() {
   app.post('/api/system/settings', async (req, res) => {
     try {
       const { settings, actor } = req.body;
-      if (!settings || typeof settings !== 'object' || Object.keys(settings).some(key => key.startsWith(specialOpeningPrefix))) {
+      if (!settings || typeof settings !== 'object' || Object.keys(settings).some(key => key.startsWith(specialOpeningPrefix) || key.startsWith(openingTimePrefix))) {
         return res.status(400).json({ success: false, error: 'Settings object is required' });
       }
       const updated = await updateVenueSettingsBatch(settings, actor || 'MAÎTRE_D_ADMIN');

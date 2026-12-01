@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { supabaseCa } from './supabaseCa.js';
 import { isSpecialOpeningDate, isTableServiceDate } from '../src/lib/specialOpening.js';
+import { initialTableOpeningTimes, openingTimePrefix, validOpeningTime, permittedTableStart, serviceSlotMinute } from '../src/lib/tableOpeningTimes.js';
 import { serviceInstant } from '../src/lib/serviceTime.js';
 import { appliesToKaraoke, isFullDay, tableBlockClashes, validWindow } from '../src/lib/tableBlocks.js';
 import { fitsBookingCapacity, fitsKaraokeCapacity, occupyingStatuses } from '../src/lib/bookingCapacity.js';
@@ -128,6 +129,13 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     if (!(await acceptsServiceDate(client, data.reservation_date, data.seating_area === 'Karaoke Room'))) {
       throw new BookingValidationError('The venue is closed on the selected date.');
     }
+    if (data.seating_area !== 'Karaoke Room') {
+      const openings=await getTableOpeningTimes(client);
+      const allowLegacyStaffLateSlots=Boolean(data.bypassCutoff) && !isSpecialOpeningDate(data.reservation_date);
+      if (!permittedTableStart(data.reservation_date,data.time_slot,openings,allowLegacyStaffLateSlots)) {
+        throw new BookingValidationError('Choose a table reservation within the opening hours for this date.');
+      }
+    }
     const blocked = await isDateBlocked(data.reservation_date,data.time_slot,client,data.seating_area==='Karaoke Room',data.duration_minutes??120);
     if (blocked.blocked) throw new BookingValidationError('This service date or time is unavailable.');
     const settings=Object.fromEntries((await client.query('SELECT key,value FROM venue_settings')).rows.map(r=>[r.key,r.value]));
@@ -198,6 +206,9 @@ export async function updateReservationStatus(id: string, status: string, actor=
           !(await acceptsServiceDate(client, current.reservation_date, current.seating_area === 'Karaoke Room'))) {
         throw new BookingValidationError('The venue is closed on the reservation date.');
       }
+      if (!occupyingStatuses.includes(current.status) && current.seating_area !== 'Karaoke Room' && current.reservation_date >= new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'})) {
+        if (!permittedTableStart(current.reservation_date,current.time_slot,await getTableOpeningTimes(client),!isSpecialOpeningDate(current.reservation_date))) throw new BookingValidationError('The reservation starts outside opening hours.');
+      }
       await assertCapacity(client, current, id);
     }
     const result = await client.query('UPDATE reservations SET status=$1, updated_at=$2 WHERE booking_id=$3 RETURNING *', [status,new Date().toISOString(),id]);
@@ -224,7 +235,7 @@ export async function isDateBlocked(date: string, slot?: string, client: pg.Pool
   return {blocked:false};
 }
 export async function addBlockedDate(data:{blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string;actor?:string}): Promise<BlockedDateRow> {
-  if(!data.is_full_day && !validWindow(data.start_time,data.end_time)) throw new BookingValidationError('Choose a start and end within the 17:00–03:00 evening service.');
+  if(!data.is_full_day && !validWindow(data.start_time,data.end_time)) throw new BookingValidationError('Choose a start and end within the 12:00–03:00 service window.');
   return transaction(async client=>{
     await client.query('SELECT pg_advisory_xact_lock(230017)');
     const values=[data.blocked_date,data.is_full_day?1:0,data.is_full_day?null:data.start_time,data.is_full_day?null:data.end_time,data.reason,data.notes||null,new Date().toISOString()];
@@ -272,7 +283,28 @@ export async function setSpecialOpening(date: string, open: boolean) {
   });
 }
 
-export async function getVenueSettings(): Promise<Record<string,string>> { return Object.fromEntries((await db.query('SELECT key,value FROM venue_settings WHERE NOT starts_with(key,$1)', [specialOpeningPrefix])).rows.map(r=>[r.key,r.value])); }
+export async function getTableOpeningTimes(client: pg.Pool | pg.PoolClient = db): Promise<Record<string,string>> {
+  const result=await client.query('SELECT key,value FROM venue_settings WHERE starts_with(key,$1)',[openingTimePrefix]);
+  const times: Record<string,string>={...initialTableOpeningTimes};
+  for(const row of result.rows) {
+    const date=String(row.key).slice(openingTimePrefix.length);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && validOpeningTime(row.value)) times[date]=String(row.value);
+  }
+  return times;
+}
+export async function setTableOpeningTime(date:string,time:string) {
+  if (!validOpeningTime(time)) throw new BookingValidationError('Choose a half-hour opening time between 12:00 and 23:00.');
+  await transaction(async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(230017)');
+    if (!(await acceptsServiceDate(client,date,false))) throw new BookingValidationError('Open this service date first.');
+    if ((await isDateBlocked(date,undefined,client)).blocked) throw new BookingValidationError('Remove the full-day closure before changing opening hours.');
+    const rows=await client.query("SELECT time_slot FROM reservations WHERE reservation_date=$1 AND seating_area IS DISTINCT FROM 'Karaoke Room' AND status=ANY($2::text[])",[date,occupyingStatuses]);
+    if (rows.rows.some(row=>serviceMinutes(String(row.time_slot)) < serviceSlotMinute(time))) throw new BookingValidationError('An existing active reservation starts before the proposed opening time. Keep its current opening hours or resolve that booking first.');
+    await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',[openingTimePrefix+date,time,new Date().toISOString()]);
+    await logAudit('SYSTEM_SETTINGS','TABLE_OPENING_TIME_UPDATED','ADMIN_PORTAL',date+' '+time,client);
+  });
+}
+export async function getVenueSettings(): Promise<Record<string,string>> { return Object.fromEntries((await db.query('SELECT key,value FROM venue_settings WHERE NOT starts_with(key,$1) AND NOT starts_with(key,$2)', [specialOpeningPrefix,openingTimePrefix])).rows.map(r=>[r.key,r.value])); }
 export async function updateVenueSettingsBatch(settings: Record<string,string>, actor='ADMIN_PORTAL') {
   await transaction(async client=>{for(const [key,value] of Object.entries(settings))await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',[key,String(value),new Date().toISOString()]);await logAudit('SYSTEM_SETTINGS','SETTINGS_UPDATED',actor,Object.keys(settings).join(', '),client);});return getVenueSettings();
 }
