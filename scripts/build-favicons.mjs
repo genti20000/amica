@@ -1,23 +1,31 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
-const png=await readFile('dist/favicon-48.png');
-if(png.readUInt32BE(16)!==48||png.readUInt32BE(20)!==48)throw Error('Invalid favicon dimensions');
-const hdr=Buffer.alloc(22);
-hdr.writeUInt16LE(1,2); hdr.writeUInt16LE(1,4); hdr[6]=48;hdr[7]=48;
-hdr.writeUInt16LE(1,10);hdr.writeUInt16LE(32,12);hdr.writeUInt32LE(png.length,14);hdr.writeUInt32LE(22,18);
-await writeFile('dist/favicon.ico',Buffer.concat([hdr,png]));
-const links="<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"/favicon-48.png\">\n    <link rel=\"icon\" type=\"image/jpeg\" sizes=\"192x192\" href=\"/favicon-192.jpg\">\n    <link rel=\"shortcut icon\" href=\"/favicon.ico\">";
+import {deflateSync} from 'node:zlib';
+// Outline traced from the supplied AMICA monogram. No new image dependency.
+const outline=[[[50.16,15.63],[29.98,61.16],[26.32,68.9],[24.24,72.25],[21.61,75.2],[19.46,76.71],[18.02,77.27],[16.75,77.51],[16.75,77.99],[35.57,77.99],[35.65,77.51],[33.09,76.95],[31.5,76.08],[30.46,75.04],[29.67,73.37],[29.51,71.21],[29.82,69.62],[30.7,67.46],[31.9,65.79],[33.33,64.19],[35.89,61.96],[38.44,60.21],[40.75,58.93],[43.54,57.74],[46.81,56.7],[50.4,55.98],[52.87,55.74],[56.86,55.74],[57.42,55.9],[61.96,66.43],[63.24,70.26],[63.24,73.29],[62.28,75.36],[61.4,76.24],[60.53,76.79],[58.77,77.35],[57.26,77.51],[57.26,77.99],[83.25,77.99],[83.25,77.51],[80.7,76.87],[78.15,75.28],[75.68,72.49],[73.68,69.14],[71.53,64.59],[52.39,20.41]],[[46.41,29.74],[50.72,40.59],[56.14,53.03],[50.96,52.71],[48.01,52.95],[44.66,53.59],[39.55,55.42],[36.84,56.86],[34.61,58.37],[34.53,58.13]]];
+const bg=[101,11,35], fg=[243,209,122];
+const transform=(x,y,scale)=>[50+(x-50)*scale,50+(y-46.81)*scale];
+const polygons=scale=>outline.map(poly=>poly.map(([x,y])=>transform(x,y,scale)));
+const path=scale=>polygons(scale).map(poly=>'M'+poly.map(([x,y])=>x.toFixed(3)+' '+y.toFixed(3)).join('L')+'Z').join('');
+const inside=(x,y,polys)=>{let hit=false;for(const p of polys){for(let i=0,j=p.length-1;i<p.length;j=i++){const [a,b]=p[i],[c,d]=p[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit;}}return hit;};
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+const crc=bytes=>{let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+function chunk(type,data){const t=Buffer.from(type,'ascii');const h=Buffer.alloc(4),tail=Buffer.alloc(4);h.writeUInt32BE(data.length);tail.writeUInt32BE(crc(Buffer.concat([t,data])));return Buffer.concat([h,t,data,tail]);}
+function pixels(size,scale=1.16){const p=polygons(scale),rows=Buffer.alloc(size*(size+1));const samples=size<=96?4:2;for(let y=0;y<size;y++)for(let x=0;x<size;x++){let n=0;for(let dy=0;dy<samples;dy++)for(let dx=0;dx<samples;dx++)if(inside((x+(dx+.5)/samples)*100/size,(y+(dy+.5)/samples)*100/size,p))n++;rows[y*(size+1)+1+x]=Math.round(n*16/(samples*samples));}return rows;}
+const palette=Buffer.from(Array.from({length:17},(_,i)=>bg.map((c,j)=>Math.round(c+(fg[j]-c)*i/16))).flat());
+function png(size,scale=1.16){const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=3;return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('PLTE',palette),chunk('IDAT',deflateSync(pixels(size,scale),{level:9})),chunk('IEND',Buffer.alloc(0))]);}
+function ico(){const sizes=[16,32,48],head=Buffer.alloc(6+16*sizes.length);head.writeUInt16LE(1,2);head.writeUInt16LE(sizes.length,4);let offset=head.length;const images=sizes.map((size,i)=>{const p=pixels(size);const maskStride=Math.ceil(size/32)*4;const data=Buffer.alloc(40+size*size*4+maskStride*size);data.writeUInt32LE(40,0);data.writeInt32LE(size,4);data.writeInt32LE(size*2,8);data.writeUInt16LE(1,12);data.writeUInt16LE(32,14);data.writeUInt32LE(size*size*4,20);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const k=p[(size-1-y)*(size+1)+1+x]*3;const j=40+(y*size+x)*4;data[j]=palette[k+2];data[j+1]=palette[k+1];data[j+2]=palette[k];data[j+3]=255;}const e=6+16*i;head[e]=size;head[e+1]=size;head.writeUInt16LE(1,e+4);head.writeUInt16LE(32,e+6);head.writeUInt32LE(data.length,e+8);head.writeUInt32LE(offset,e+12);offset+=data.length;return data;});return Buffer.concat([head,...images]);}
+const files={'favicon.svg':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#650B23"/><path d="'+path(1.16)+'" fill="#F3D17A" fill-rule="evenodd"/></svg>', 'favicon.ico':ico(),'favicon-48.png':png(48),'favicon-96x96.png':png(96),'apple-touch-icon.png':png(180),'web-app-manifest-192x192.png':png(192),'web-app-manifest-512x512.png':png(512),'web-app-manifest-maskable-512x512.png':png(512,0.98),'site.webmanifest':JSON.stringify({name:'AMICA Soho',short_name:'AMICA',id:'/',start_url:'/',scope:'/',display:'browser',background_color:'#650B23',theme_color:'#650B23',icons:[{src:'/web-app-manifest-192x192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/web-app-manifest-512x512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/web-app-manifest-maskable-512x512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]},null,2)+'\n'};
+for(const [name,data] of Object.entries(files))await writeFile(join('dist',name),data);
+const links="<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"16x16 32x32 48x48\">\n<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon-96x96.png\">\n<link rel=\"icon\" type=\"image/svg+xml\" sizes=\"any\" href=\"/favicon.svg\">\n<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/apple-touch-icon.png\">\n<meta name=\"apple-mobile-web-app-title\" content=\"AMICA Soho\">\n<link rel=\"manifest\" href=\"/site.webmanifest\">";
 let count=0;
-async function apply(dir){
- for(const ent of await readdir(dir,{withFileTypes:true})){
-  const file=join(dir,ent.name);
-  if(ent.isDirectory()){await apply(file);continue;}
-  if(!ent.name.endsWith('.html'))continue;
-  let html=await readFile(file,'utf8');
-  if(!/<\/head>/i.test(html))continue;
-  html=html.replace(/<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>/gi,'');
-  html=html.replace(/<\/head>/i,links+'\n</head>');
-  await writeFile(file,html);count++;
- }
-}
-await apply('dist');console.log('AMICA favicons applied to '+count+' HTML pages.');
+async function apply(dir){for(const ent of await readdir(dir,{withFileTypes:true})){const file=join(dir,ent.name);if(ent.isDirectory()){await apply(file);continue;}if(!ent.name.endsWith('.html'))continue;let html=await readFile(file,'utf8');if(!/<\/head>/i.test(html))continue;
+// Keep any distinct application manifest and title, notably membership, if already configured.
+const ownManifest=/<link\b[^>]*\brel\s*=\s*["']manifest["'][^>]*>/i.test(html)&&!html.includes('href="/site.webmanifest"');
+const ownTitle=/<meta\b[^>]*\bname\s*=\s*["']apple-mobile-web-app-title["'][^>]*>/i.test(html)&&!html.includes('content="AMICA Soho"');
+html=html.replace(/<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+icon|icon|apple-touch-icon(?:-precomposed)?)["'][^>]*>/gi,'');
+if(!ownManifest)html=html.replace(/<link\b[^>]*\brel\s*=\s*["']manifest["'][^>]*>/gi,'');
+if(!ownTitle)html=html.replace(/<meta\b[^>]*\bname\s*=\s*["']apple-mobile-web-app-title["'][^>]*>/gi,'');
+let tags=links;if(ownManifest)tags=tags.replace(/<link rel="manifest"[^>]*>/,'');if(ownTitle)tags=tags.replace(/<meta name="apple-mobile-web-app-title"[^>]*>/,'');
+await writeFile(file,html.replace(/<\/head>/i,tags+'\n</head>'));count++;}}
+await apply('dist');console.log('AMICA complete favicon package: '+Object.keys(files).length+' assets, '+count+' HTML pages.');
