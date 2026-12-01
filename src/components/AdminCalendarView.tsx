@@ -1,3 +1,4 @@
+import { tableOpeningTime, tableStartSlots, openingOptions, serviceSlotMinute } from '../lib/tableOpeningTimes.js';
 import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft,
@@ -25,6 +26,8 @@ interface AdminCalendarViewProps {
   blockedDates: BlockedDateItem[];
   specialOpenings: string[] | null;
   onSetSpecialOpening: (date: string, open: boolean) => Promise<void>;
+  tableOpeningTimes: Record<string,string> | null;
+  onSetOpeningTime: (date:string,time:string) => Promise<void>;
   onSelectBooking: (booking: BookingConfirmation) => void;
   onAddBookingForDate: (dateStr: string) => void;
   onBlockDate: (dateStr: string) => void;
@@ -35,6 +38,8 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
   blockedDates,
   specialOpenings,
   onSetSpecialOpening,
+  tableOpeningTimes,
+  onSetOpeningTime,
   onSelectBooking,
   onAddBookingForDate,
   onBlockDate
@@ -43,6 +48,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
 
   const [openingBusy, setOpeningBusy] = useState(false);
+  const [openingDraft,setOpeningDraft] = useState<{date:string,time:string}|null>(null);
   const [openingFeedback, setOpeningFeedback] = useState<{date:string; message:string; error:boolean}>();
   const todayStr = new Date().toLocaleDateString('en-CA', {timeZone:'Europe/London'});
 
@@ -75,6 +81,10 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
     const d = String(currentDate.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }, [currentDate]);
+
+  const actualOpening = tableOpeningTime(currentDateStr,tableOpeningTimes??{});
+  const selectedOpening = openingDraft?.date===currentDateStr?openingDraft.time:actualOpening;
+  const dailyTimeline = [...new Set([...tableStartSlots(currentDateStr,tableOpeningTimes??{},true),...timeSlots.filter(t=>bookings.some(b=>b.formData.date===currentDateStr&&b.formData.timeSlot===t)),...bookings.filter(b=>b.formData.date===currentDateStr).map(b=>b.formData.timeSlot)])].sort((a,b)=>serviceSlotMinute(a)-serviceSlotMinute(b));
 
   // Start on the first regular service day and include all seven days.
   const weekDays = useMemo(() => {
@@ -287,7 +297,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                 )}
               </div>
               <p className="text-[#DFBE7B]/80 text-[11px]">
-                Schedule: {dayBlocks.length ? dayBlocks.map(b => isFullDay(b) ? 'Full evening closed' : `${b.start_time}–${b.end_time}${b.scope === 'main' ? ' (Main AMICA)' : ''}`).join(' · ') : specialOpenings?.includes(currentDateStr) ? 'Special opening (17:00 – 03:00)' : isSpecialOpeningDate(currentDateStr) ? 'Normally closed' : 'Regular hours (17:00 – 03:00)'}
+                Schedule: {dayBlocks.length ? dayBlocks.map(b => isFullDay(b) ? 'Full evening closed' : `${b.start_time}–${b.end_time}${b.scope === 'main' ? ' (Main AMICA)' : ''}`).join(' · ') : !isTableServiceDate(currentDateStr,specialOpenings??[]) ? 'Normally closed' : actualOpening+' – 03:00'}
               </p>
             </div>
 
@@ -315,7 +325,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
           {isSpecialOpeningDate(currentDateStr) && currentDateStr >= todayStr && (
             <section aria-label="Special opening" className="rounded-lg border border-[#DFBE7B]/30 bg-[#140306] p-4 text-sm">
               <h3 className="font-semibold">Special opening</h3>
-              <p className="my-2 text-[#DFBE7B]">Open this date for table reservations from 17:00 until 03:00 the next morning.</p>
+              <p className="my-2 text-[#DFBE7B]">Open this date for table reservations. Opening time can be adjusted below.</p>
               {specialOpenings === null ? <p>Special opening controls are unavailable. Refresh the admin to retry.</p> :
                 <button type="button" disabled={openingBusy || (!specialOpenings.includes(currentDateStr) && dayBlocks.some(isFullDay))}
                   className="min-h-11 rounded border border-[#DFBE7B]/60 px-4 disabled:opacity-50"
@@ -337,9 +347,28 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
             </section>
           )}
 
+          {currentDateStr>=todayStr && isTableServiceDate(currentDateStr,specialOpenings??[]) && (
+            <section aria-label="Date-specific opening hours" className="rounded-lg border border-[#DFBE7B]/30 bg-[#140306] p-4 space-y-3 text-sm">
+              <h3 className="font-semibold text-[#FFEAA7]">Opening hours — this date only</h3>
+              <p className="text-[#DFBE7B]">Main dining only. Closing remains 03:00 the next morning. Existing closures still apply.</p>
+              {tableOpeningTimes===null ? <p>Could not load opening hours. Refresh to retry.</p> : <div className="flex flex-wrap items-end gap-2">
+                <label className="flex flex-col gap-1">Opening time<select value={selectedOpening} onChange={e=>setOpeningDraft({date:currentDateStr,time:e.target.value})} className="min-h-11 bg-[#0A0103] border border-[#DFBE7B]/40 rounded px-3">
+                  {openingOptions.map(time=><option key={time} value={time}>{time}</option>)}
+                </select></label>
+                <button type="button" disabled={openingBusy||dayBlocks.some(isFullDay)} className="min-h-11 rounded border border-[#DFBE7B]/60 px-4 disabled:opacity-50" onClick={async()=>{
+                  setOpeningBusy(true);setOpeningFeedback(undefined);
+                  try { await onSetOpeningTime(currentDateStr,selectedOpening);setOpeningDraft(null);setOpeningFeedback({date:currentDateStr,message:'Opening time saved: '+selectedOpening,error:false}); }
+                  catch(error){setOpeningFeedback({date:currentDateStr,message:error instanceof Error?error.message:'Could not save opening time.',error:true});} finally {setOpeningBusy(false);}
+                }}>{openingBusy?'Saving…':'Save opening time'}</button>
+                <button type="button" disabled={openingBusy} className="min-h-11 text-[#DFBE7B] underline px-2" onClick={()=>setOpeningDraft({date:currentDateStr,time:'17:00'})}>Use usual 17:00</button>
+              </div>}
+              {dayBlocks.some(isFullDay)&&<p>Full-day closure is active. Remove it before changing hours.</p>}
+              {openingFeedback?.date===currentDateStr&&<p role={openingFeedback.error?'alert':'status'}>{openingFeedback.message}</p>}
+            </section>
+          )}
           {/* Timeline Slots */}
           <div className="space-y-2">
-            {timeSlots.map((time) => {
+            {dailyTimeline.map((time) => {
               const slotBookings = dayBookings.filter((b) => b.formData.timeSlot.includes(time));
               const slotBlock = findTableBlock(dayBlocks,currentDateStr,time,120);
 
@@ -586,7 +615,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                   </div>
 
                   <div className="text-[9px] font-sans text-[#DFBE7B]/50 group-hover:text-[#FFEAA7] flex items-center justify-between pt-1 border-t border-[#DFBE7B]/10">
-                    <span>{isClosedSchedule ? '—' : '17:00-03:00'}</span>
+                    <span>{isClosedSchedule ? '—' : tableOpeningTime(cell.dateStr,tableOpeningTimes??{})+'–03:00'}</span>
                     <span className="font-bold text-[#DFBE7B]">Day →</span>
                   </div>
                 </div>

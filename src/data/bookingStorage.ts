@@ -157,6 +157,10 @@ export const fetchSpecialOpenings = async (): Promise<string[]> => (await api('/
 export const saveSpecialOpening = async (date: string, open: boolean): Promise<string[]> =>
   (await api('/api/admin/special-openings/' + encodeURIComponent(date), writeOptions('PUT', {open}))).dates;
 
+export const fetchTableOpeningTimes = async (): Promise<Record<string,string>> => (await api('/api/system/table-opening-times',{cache:'no-store'})).openingTimes;
+export const saveTableOpeningTime = async (date:string,time:string): Promise<Record<string,string>> =>
+  (await api('/api/admin/table-opening-times/'+encodeURIComponent(date),writeOptions('PUT',{time}))).openingTimes;
+
 export const fetchBlockedDates = async (): Promise<BlockedDateItem[]> => (await api('/api/system/blocked-dates')).data;
 
 export const addBlockedDate = async (data: {blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string}): Promise<BlockedDateItem[]> => {

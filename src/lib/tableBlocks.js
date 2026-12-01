@@ -8,7 +8,7 @@ export const serviceMinutes = (value) => {
 };
 export const validWindow = (start,end) => {
   const a=serviceMinutes(start), b=serviceMinutes(end);
-  return Number.isFinite(a) && Number.isFinite(b) && a >= 17*60 && b <= 27*60 && a < b;
+  return Number.isFinite(a) && Number.isFinite(b) && a >= 12*60 && b <= 27*60 && a < b;
 };
 // Half-open intervals: a booking can end at the start of a closure or start at its end.
 export const tableBlockClashes = (block,slot,durationMinutes=120) => {

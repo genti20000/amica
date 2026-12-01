@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tableOpeningTime,tableStartSlots,permittedTableStart,validOpeningTime} from '../src/lib/tableOpeningTimes.js';
+import {findTableBlock} from '../src/lib/tableBlocks.js';
+test('18 December only has 15:00 opening',()=>{assert.equal(tableOpeningTime('2026-12-18'), '15:00');assert.equal(tableStartSlots('2026-12-18')[0],'15:00');assert.equal(tableStartSlots('2026-12-17')[0],'17:00');assert.equal(tableStartSlots('2026-12-19')[0],'17:00');assert.equal(tableStartSlots('2026-12-18').at(-1),'01:00');assert.equal(permittedTableStart('2026-12-18','14:30'),false);assert.equal(permittedTableStart('2026-12-18','15:00'),true);});
+test('admin overrides are date-specific and can restore regular hours',()=>{assert.equal(tableOpeningTime('2026-12-18',{'2026-12-18':'17:00'}),'17:00');assert.equal(tableStartSlots('2026-12-19',{'2026-12-19':'13:30'})[0],'13:30');assert.equal(validOpeningTime('13:15'),false);assert.equal(validOpeningTime('03:00'),false);assert.equal(permittedTableStart('2026-12-19','02:00',{},false),false);assert.equal(permittedTableStart('2026-12-19','02:00',{},true),true);});
+test('early closures still block overlapping reservations',()=>{const block={blocked_date:'2026-12-18',is_full_day:0,start_time:'15:30',end_time:'17:00',scope:'main'};assert.ok(findTableBlock([block],'2026-12-18','15:00'));assert.equal(findTableBlock([block],'2026-12-18','17:00'),undefined);});

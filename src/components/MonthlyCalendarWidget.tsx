@@ -1,3 +1,4 @@
+import { tableOpeningTime } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import React, { useState, useMemo } from 'react';
 import {
@@ -19,6 +20,7 @@ import { isFullDay } from '../lib/tableBlocks.js';
 interface MonthlyCalendarWidgetProps {
   blockedDates: BlockedDateItem[];
   specialOpenings: string[];
+  tableOpeningTimes: Record<string,string>;
   bookings: BookingConfirmation[];
   onBlockDate: (dateStr: string) => void;
   onUnblockDate: (id: number, dateStr: string) => void;
@@ -28,6 +30,7 @@ interface MonthlyCalendarWidgetProps {
 export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
   blockedDates,
   specialOpenings,
+  tableOpeningTimes,
   bookings,
   onBlockDate,
   onUnblockDate,
@@ -298,7 +301,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
 
                 {/* Bottom Row: Quick Action Indicator */}
                 <div className="text-[9px] font-sans text-[#DFBE7B]/50 group-hover:text-[#FFEAA7] flex items-center justify-between pt-1 border-t border-[#DFBE7B]/10">
-                  <span>{isClosedSchedule ? '—' : '17:00-03:00'}</span>
+                  <span>{isClosedSchedule ? '—' : tableOpeningTime(cell.dateStr,tableOpeningTimes)+'–03:00'}</span>
                   <span className="opacity-0 group-hover:opacity-100 transition-opacity font-bold text-[#DFBE7B]">
                     Manage →
                   </span>
@@ -341,7 +344,7 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
                 <div className="bg-[#140306] border border-[#DFBE7B]/30 rounded-lg p-3">
                   <span className="text-[10px] uppercase text-[#DFBE7B]/70 block font-semibold">Schedule Status</span>
                   <p className="font-bold text-sm text-[#FDFBF7] mt-0.5">
-                    {selectedDayInfo.isClosedSchedule ? 'Standard Closed (Sun-Tue)' : 'Open Service'}
+                    {selectedDayInfo.isClosedSchedule ? 'Standard Closed (Sun-Tue)' : 'Open '+tableOpeningTime(selectedDayInfo.dateStr,tableOpeningTimes)+'–03:00'}
                   </p>
                 </div>
 
