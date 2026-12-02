@@ -702,6 +702,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 className="w-full px-3.5 py-2.5 bg-[#0D0204] border border-[#DFBE7B]/30 rounded-lg text-sm text-[#FDFBF7] focus:outline-none focus:border-[#DFBE7B] font-sans cursor-pointer"
               >
                 <option value="Casual Dining & Drinks" className="bg-[#120205] text-[#FFEAA7]">Casual Dining & Drinks</option>
+                <option value="Pre-Theatre Dining" className="bg-[#120205] text-[#FFEAA7]">Pre-Theatre Dining</option>
                 <option value="Birthday Celebration" className="bg-[#120205] text-[#FFEAA7]">Birthday Celebration</option>
                 <option value="Anniversary / Date Night" className="bg-[#120205] text-[#FFEAA7]">Anniversary / Date Night</option>
                 <option value="Group Celebration (Feasting)" className="bg-[#120205] text-[#FFEAA7]">Group Celebration / Party (1–20 Pax)</option>
