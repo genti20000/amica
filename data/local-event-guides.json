@@ -1,0 +1,85 @@
+[
+  {
+    "slug": "near-ronnie-scotts",
+    "h1": "Dinner & Cocktails Near Ronnie Scott's",
+    "title": "Restaurants near Ronnie Scott's Jazz Club | AMICA Soho",
+    "kicker": "A few doors away from the music",
+    "headline": "Before the jazz. After the applause.",
+    "intro": "Ronnie Scott’s at 47 Frith Street and AMICA at 23 Frith Street are on the same Soho street. Reserve a separate dinner before your jazz ticket’s entry time, or continue your evening with a cocktail after the set. Ronnie’s offers its own dining and drinks; AMICA is an independent alternative.",
+    "plan": "For an early show, check your ticket’s arrival time and allow enough time for dinner and the short walk. If you have a late set, there is more flexibility for a relaxed dinner or a glass of wine. For lunch shows, check AMICA’s opening time first.",
+    "ids": [
+      "ronnie"
+    ]
+  },
+  {
+    "slug": "near-soho-theatre",
+    "h1": "Dinner Near Soho Theatre",
+    "title": "Restaurants near Soho Theatre Dean Street | AMICA Soho",
+    "kicker": "Theatre · comedy · cabaret",
+    "headline": "Before the punchline.",
+    "intro": "Soho Theatre’s Dean Street venue presents comedy, theatre and new writing across several performance spaces. AMICA on Frith Street is an independent nearby dining option for an early dinner or a drink after the performance.",
+    "plan": "Check whether your booking is at Dean Street rather than Walthamstow, and leave time for the walk. For late comedy shows, dine earlier and keep your ticket’s entry time in mind.",
+    "ids": [
+      "soho"
+    ]
+  },
+  {
+    "slug": "near-outernet-london",
+    "h1": "Food & Drinks Near Outernet",
+    "title": "Dinner & Cocktails Near Outernet London | AMICA Soho",
+    "kicker": "Live music · immersive experiences",
+    "headline": "Make a night of it.",
+    "intro": "Outernet’s entertainment district near Tottenham Court Road includes free screen experiences and ticketed live music. AMICA on Frith Street offers a separate setting for dinner before a gig or cocktails afterwards.",
+    "plan": "Concert listings may show doors rather than the actual performance time. Check the organiser’s listing and travel time. If attending a late show, reserve dinner earlier; if attending a daytime screen experience, check AMICA’s service hours.",
+    "ids": [
+      "out",
+      "lower"
+    ]
+  },
+  {
+    "slug": "jazz-night-soho",
+    "h1": "Jazz Night Dining in Soho",
+    "title": "Dinner Before Jazz in Soho | AMICA Soho",
+    "kicker": "Ronnie Scott's · Dean Street",
+    "headline": "An evening in two acts.",
+    "intro": "Build a jazz evening around your ticket at Ronnie Scott’s or PizzaExpress Jazz Club on Dean Street, with an independent dinner or cocktail stop at AMICA. Both jazz clubs also have their own food and drinks.",
+    "plan": "Check doors and performance times separately. Where doors open early, choose a quick bite or allow a generous dining window. For later performances, enjoy dinner first; late drinks depend on our service hours.",
+    "ids": [
+      "ronnie",
+      "pizza"
+    ]
+  },
+  {
+    "slug": "pre-show-dining",
+    "h1": "Pre-Show Dining in Soho",
+    "title": "Pre-show Dinner in Soho | Jazz, Comedy & Theatre | AMICA",
+    "kicker": "Jazz · Theatre · Comedy · Cinema",
+    "headline": "Your evening starts here.",
+    "intro": "From West End theatre to a jazz set, a gig or a film, plan dinner at AMICA before your entertainment. Our approved theatre set menu provides a clear two- or three-course option, alongside individually priced small plates and wines.",
+    "plan": "Check the venue, ticket arrival time and AMICA availability. For evening performances, allow around 60–90 minutes for a relaxed meal plus travel and entry time; for early starts choose a shorter meal or drinks afterwards.",
+    "ids": []
+  },
+  {
+    "slug": "after-show-drinks",
+    "h1": "After-Show Drinks in Soho",
+    "title": "After-show Cocktails & Drinks in Soho | AMICA",
+    "kicker": "Post-theatre · Post-jazz · Post-comedy",
+    "headline": "Stay for the encore.",
+    "intro": "Continue your West End evening with signature cocktails or wine at AMICA after a theatre show, comedy night or live music performance. Our subterranean lounge is a separate venue on Frith Street.",
+    "plan": "Check closing time and any last-entry arrangements directly with AMICA. Performance end times vary; if you are booking after a show, allow for the actual running time and exit from the venue.",
+    "ids": []
+  },
+  {
+    "slug": "comedy-night-soho",
+    "h1": "Comedy Night Dining in Soho",
+    "title": "Dinner Before Comedy in Soho | AMICA Soho",
+    "kicker": "Comedy · Theatre · Drinks",
+    "headline": "Dinner before the laughs.",
+    "intro": "Plan a night out around comedy at Soho Theatre on Dean Street or The Comedy Store near Leicester Square. AMICA offers a separate dinner and drinks stop on Frith Street.",
+    "plan": "Comedy clubs may ask guests to arrive well before the advertised start. Check the ticket information; consider an earlier dinner for evening shows or drinks after the final set, subject to our hours.",
+    "ids": [
+      "soho",
+      "comedy"
+    ]
+  }
+]

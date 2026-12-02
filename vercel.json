@@ -273,6 +273,70 @@
     {
       "source": "/wine-bar-soho/",
       "destination": "/wine-bar-soho/index.html"
+    },
+    {
+      "source": "/whats-on-near-amica",
+      "destination": "/whats-on-near-amica/index.html"
+    },
+    {
+      "source": "/whats-on-near-amica/",
+      "destination": "/whats-on-near-amica/index.html"
+    },
+    {
+      "source": "/near-ronnie-scotts",
+      "destination": "/near-ronnie-scotts/index.html"
+    },
+    {
+      "source": "/near-ronnie-scotts/",
+      "destination": "/near-ronnie-scotts/index.html"
+    },
+    {
+      "source": "/near-soho-theatre",
+      "destination": "/near-soho-theatre/index.html"
+    },
+    {
+      "source": "/near-soho-theatre/",
+      "destination": "/near-soho-theatre/index.html"
+    },
+    {
+      "source": "/near-outernet-london",
+      "destination": "/near-outernet-london/index.html"
+    },
+    {
+      "source": "/near-outernet-london/",
+      "destination": "/near-outernet-london/index.html"
+    },
+    {
+      "source": "/jazz-night-soho",
+      "destination": "/jazz-night-soho/index.html"
+    },
+    {
+      "source": "/jazz-night-soho/",
+      "destination": "/jazz-night-soho/index.html"
+    },
+    {
+      "source": "/pre-show-dining",
+      "destination": "/pre-show-dining/index.html"
+    },
+    {
+      "source": "/pre-show-dining/",
+      "destination": "/pre-show-dining/index.html"
+    },
+    {
+      "source": "/after-show-drinks",
+      "destination": "/after-show-drinks/index.html"
+    },
+    {
+      "source": "/after-show-drinks/",
+      "destination": "/after-show-drinks/index.html"
+    },
+    {
+      "source": "/comedy-night-soho",
+      "destination": "/comedy-night-soho/index.html"
+    },
+    {
+      "source": "/comedy-night-soho/",
+      "destination": "/comedy-night-soho/index.html"
     }
   ],
   "installCommand": "npm ci",
