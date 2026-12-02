@@ -243,8 +243,36 @@
       "destination": "/menus/pre-theatre-set-menu/index.html"
     },
     {
-      "source": "/((?!favicon|apple-touch-icon|web-app-manifest-|site\\.webmanifest|assets/|pre-theatre/|menus/|karaoke-food-drinks/).*)",
+      "source": "/admin",
       "destination": "/index.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/karaoke-booking",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/karaoke-booking/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/private-hire",
+      "destination": "/private-hire/index.html"
+    },
+    {
+      "source": "/private-hire/",
+      "destination": "/private-hire/index.html"
+    },
+    {
+      "source": "/wine-bar-soho",
+      "destination": "/wine-bar-soho/index.html"
+    },
+    {
+      "source": "/wine-bar-soho/",
+      "destination": "/wine-bar-soho/index.html"
     }
   ],
   "installCommand": "npm ci",
@@ -259,6 +287,80 @@
       ],
       "destination": "/register",
       "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/karaoke-booking",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/karaoke-booking/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/jobs/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/jobs/admin/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/membership/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/membership/admin/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     }
   ]
 }

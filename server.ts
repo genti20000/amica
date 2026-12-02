@@ -827,9 +827,11 @@ async function configureServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    app.use((req,res,next)=>{ if (/^\/(?:karaoke-booking|admin|jobs\/admin|membership\/admin)\/?$/.test(req.path)) res.setHeader('X-Robots-Tag','noindex, follow'); next(); });
     app.use(express.static(distPath));
     app.get('*', async (req, res) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
+      if (['/','/admin','/admin/','/karaoke-booking','/karaoke-booking/'].includes(req.path)) return res.sendFile(path.resolve(distPath, 'index.html'));
+      res.status(404).sendFile(path.resolve(distPath, '404.html'));
     });
   }
 
