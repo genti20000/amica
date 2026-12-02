@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar } from 'lucide-react';
+import { RadioPlayer } from '../components/RadioPlayer';
 import { PageId } from '../types';
 interface ComingSoonPageProps { onNavigate?: (page: PageId) => void; onOpenLogin?: () => void; isUnlocked?: boolean; onLockSite?: () => void; }
 export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) => {
@@ -65,6 +66,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
           </div>
         </nav>
       </div>
+      <RadioPlayer />
       <footer className="bg-[#080505] px-4 py-5 text-center">
         <a href="mailto:info@amicasoho.com" className="text-xs text-[#E9D6B6] hover:underline">info@amicasoho.com</a>
         <span className="mx-3 text-[#D4B887]/50">·</span><a href="/membership" className="text-xs text-[#E9D6B6] hover:underline">Apply for Membership</a>

@@ -337,6 +337,14 @@
     {
       "source": "/comedy-night-soho/",
       "destination": "/comedy-night-soho/index.html"
+    },
+    {
+      "source": "/radio",
+      "destination": "/radio/index.html"
+    },
+    {
+      "source": "/radio/",
+      "destination": "/radio/index.html"
     }
   ],
   "installCommand": "npm ci",
@@ -432,6 +440,15 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/radio/config.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
         }
       ]
     }
