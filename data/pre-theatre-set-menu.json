@@ -1,0 +1,155 @@
+{
+  "title": "Pre-theatre set menu",
+  "subtitle": "Served before and after the curtain",
+  "two": 14.9,
+  "three": 19.9,
+  "sections": [
+    {
+      "heading": "Starters",
+      "label": "Curtain up",
+      "items": [
+        [
+          "Burrata salad",
+          "Burrata Italian creamy cheese served with rocket salad, cherry tomatoes and Italian seasoning",
+          "V",
+          0
+        ],
+        [
+          "Pan-seared mushrooms",
+          "Cooked in chilli, garlic, truffle seasoning, parsley and white wine sauce",
+          "ASK",
+          0
+        ],
+        [
+          "Deep-fried brie",
+          "Served with homemade jam",
+          "V",
+          0
+        ],
+        [
+          "Goat’s cheese salad",
+          "Served with mixed salad and Italian dressing",
+          "V",
+          0
+        ],
+        [
+          "Burrata and tomato pinsa",
+          "Neapolitan pinsa bread, fresh creamy burrata cheese and seasoned tomato sauce",
+          "V",
+          0
+        ],
+        [
+          "Bresaola and apple salad",
+          "Crispy bresaola cured beef, apple, onion, rocket and honey mustard sauce",
+          "",
+          0
+        ],
+        [
+          "Calamari fritti",
+          "Served with homemade tartare sauce",
+          "DF",
+          0
+        ]
+      ]
+    },
+    {
+      "heading": "Mains",
+      "label": "Main act",
+      "items": [
+        [
+          "Penne arrabbiata",
+          "Penne pasta cooked in tomato, chilli and garlic sauce",
+          "ASK",
+          0
+        ],
+        [
+          "Gnocchi",
+          "Cooked in chilli, garlic, cherry tomato and creamy white wine sauce",
+          "V",
+          0
+        ],
+        [
+          "Spinach and ricotta ravioli",
+          "Served in creamy tomato sauce",
+          "V",
+          0
+        ],
+        [
+          "Sea bass fillet",
+          "Pan-seared sea bass in white wine and caper sauce, served with tenderstem broccoli",
+          "GF",
+          3
+        ],
+        [
+          "Beef tagliata",
+          "Sliced rib-eye steak, rocket and shaved Parmesan",
+          "GF",
+          3
+        ],
+        [
+          "Lamb cutlets",
+          "Pan-seared with rosemary seasoning",
+          "GF DF",
+          3
+        ]
+      ]
+    },
+    {
+      "heading": "Sides",
+      "label": "Interval",
+      "price": 4,
+      "items": [
+        [
+          "Tenderstem broccoli",
+          "",
+          "V GF",
+          0
+        ],
+        [
+          "Fries",
+          "",
+          "VG DF",
+          0
+        ],
+        [
+          "Padrón peppers",
+          "",
+          "VG",
+          0
+        ],
+        [
+          "Zucchini fritti",
+          "",
+          "V",
+          0
+        ]
+      ]
+    },
+    {
+      "heading": "Desserts",
+      "label": "Encore",
+      "items": [
+        [
+          "Affogato",
+          "Fior di latte gelato, espresso, cantuccini almond biscuit",
+          "V",
+          0
+        ],
+        [
+          "Classic tiramisu",
+          "Espresso-soaked ladyfingers, creamy mascarpone and a dusting of cocoa",
+          "V",
+          0
+        ],
+        [
+          "Cheese platter",
+          "Gorgonzola, goat’s cheese and Grana Padano, served with toasted ciabatta and rocket",
+          "ASK",
+          3
+        ]
+      ]
+    }
+  ],
+  "dietary": "V Vegetarian · VG Vegan · GF Gluten-free · DF Dairy-free · ASK Confirm with staff",
+  "notice": "Dietary labels are provisional; please confirm ingredients and preparation with staff."
+}

@@ -69,6 +69,12 @@ export const DrinksFoodPage: React.FC<DrinksFoodPageProps> = ({
           Signature cocktails, spritzes, small plates and desserts at 23 Frith Street. Browse the menus, explore our wine list and save favourites for your visit.
         </p>
 
+        <section className="mx-auto max-w-2xl rounded-xl border border-[#DFBE7B]/40 bg-[#200A0E] p-5 space-y-3">
+          <h2 className="font-display text-2xl text-[#FDFBF7]">Pre-theatre set menu</h2>
+          <p className="text-[#DFBE7B] text-lg font-semibold">Two courses £14.90 · Three courses £19.90</p>
+          <p className="text-sm text-[#FDFBF7]/85">Italian prix fixe dining in Soho, before or after your West End show. Selected dishes +£3; sides £4 each. Drinks separate.</p>
+          <div className="flex flex-wrap justify-center gap-3"><a href="/pre-theatre#pre-theatre-set-menu" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">View pre-theatre menu</a><a href="/menus" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">All menus</a><a href="/?book=true" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">Book a table</a></div>
+        </section>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           {[['Cocktail Menu (PDF)', '/menus/amica-drinks-menu.pdf'], ['Wine List (PDF)', '/menus/amica-wine-list.pdf'], ['Food Menu (PDF)', '/menus/amica-food-menu.pdf'], ['Christmas Set Menu (PDF)', '/menus/amica-christmas-set-menu.pdf']].map(([label, href]) => (
             <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">{label}</a>

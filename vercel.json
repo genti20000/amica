@@ -227,7 +227,23 @@
       "destination": "/pre-theatre/beetlejuice/index.html"
     },
     {
-      "source": "/((?!favicon|apple-touch-icon|web-app-manifest-|site\\.webmanifest|assets/|pre-theatre/|karaoke-food-drinks/).*)",
+      "source": "/menus",
+      "destination": "/menus/index.html"
+    },
+    {
+      "source": "/menus/",
+      "destination": "/menus/index.html"
+    },
+    {
+      "source": "/menus/pre-theatre-set-menu",
+      "destination": "/menus/pre-theatre-set-menu/index.html"
+    },
+    {
+      "source": "/menus/pre-theatre-set-menu/",
+      "destination": "/menus/pre-theatre-set-menu/index.html"
+    },
+    {
+      "source": "/((?!favicon|apple-touch-icon|web-app-manifest-|site\\.webmanifest|assets/|pre-theatre/|menus/|karaoke-food-drinks/).*)",
       "destination": "/index.html"
     }
   ],
