@@ -830,7 +830,9 @@ async function configureServer() {
     app.use((req,res,next)=>{ if (/^\/(?:karaoke-booking|admin|jobs\/admin|membership\/admin)\/?$/.test(req.path)) res.setHeader('X-Robots-Tag','noindex, follow'); next(); });
     app.use(express.static(distPath));
     app.get('*', async (req, res) => {
-      if (['/','/admin','/admin/','/karaoke-booking','/karaoke-booking/'].includes(req.path)) return res.sendFile(path.resolve(distPath, 'index.html'));
+      if (req.path === '/') return res.sendFile(path.resolve(distPath, 'index.html'));
+      if (/^\/admin\/?$/.test(req.path)) return res.sendFile(path.resolve(distPath, 'staff-app/index.html'));
+      if (/^\/karaoke-booking\/?$/.test(req.path)) return res.sendFile(path.resolve(distPath, 'karaoke-booking/index.html'));
       res.status(404).sendFile(path.resolve(distPath, '404.html'));
     });
   }
