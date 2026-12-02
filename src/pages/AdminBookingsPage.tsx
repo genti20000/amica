@@ -1,6 +1,8 @@
 import { tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { validWindow } from '../lib/tableBlocks.js';
 import { KaraokeRoomCalendar } from '../components/KaraokeRoomCalendar';
+import { BookingAnalytics } from '../components/BookingAnalytics';
+import { CHANNELS, SOURCES } from '../lib/bookingAttribution.js';
 import React, { useState, useMemo, useEffect } from 'react';
 import { PageId, BookingConfirmation, BookingFormData } from '../types';
 import { MonthlyCalendarWidget } from '../components/MonthlyCalendarWidget';
@@ -69,7 +71,7 @@ interface AdminBookingsPageProps {
 
 export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate }) => {
   // Navigation Tabs
-  const [activeAdminTab, setActiveAdminTab] = useState<'bookings' | 'calendar' | 'blocked-dates' | 'settings'>('calendar');
+  const [activeAdminTab, setActiveAdminTab] = useState<'bookings' | 'calendar' | 'blocked-dates' | 'settings' | 'analytics'>('calendar');
 
   const [roomView,setRoomView]=useState(false);
   // Bookings state
@@ -120,7 +122,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     email: '',
     phone: '',
     dietaryNotes: '',
-    specialOccasion: 'Casual Dining & Drinks'
+    specialOccasion: 'Casual Dining & Drinks',
+      attribution: { channel: 'Manual / unknown', source: 'Direct / unknown', landingPage: null, campaign: null, medium: null }
   });
 
   // New block date form state
@@ -293,7 +296,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
       email: '',
       phone: '',
       dietaryNotes: '',
-      specialOccasion: 'Casual Dining & Drinks'
+      specialOccasion: 'Casual Dining & Drinks',
+      attribution: { channel: 'Manual / unknown', source: 'Direct / unknown', landingPage: null, campaign: null, medium: null }
     });
 
     } catch (error) { showToast(error instanceof Error ? error.message : 'The change could not be saved.'); }
@@ -545,6 +549,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
         </button>
       </div>
 
+      <div className="max-w-7xl mx-auto"><button type="button" onClick={()=>setActiveAdminTab('analytics')} aria-pressed={activeAdminTab==='analytics'} className="px-4 py-3 rounded-lg border border-[#DFBE7B]/50 text-[#DFBE7B] font-semibold text-sm">Booking Analytics</button></div>
       {/* Database Status & Storage Persistence Banner */}
       <div className="admin-system-banner max-w-7xl mx-auto bg-gradient-to-r from-[#1B0409] via-[#120205] to-[#0D0204] border border-[#DFBE7B]/40 rounded-xl p-4 sm:p-5 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -616,6 +621,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
       {/* =========================================================================
           TAB 1: RESERVATIONS & RUN SHEET
          ========================================================================= */}
+      {activeAdminTab === 'analytics' && <BookingAnalytics bookings={bookings} onRefresh={handleRefresh} refreshing={isRefreshing}/>}
+
       {activeAdminTab === 'bookings' && (
         <div className="space-y-7">
           {/* KPI Stats Cards */}
@@ -1495,6 +1502,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                     <span className="text-[10px] text-[#DFBE7B]/70 uppercase block">Occasion & Dietary Notes</span>
                     <p className="text-xs text-[#FDFBF7] mt-0.5">
                       <strong>Occasion:</strong> {selectedBooking.formData.specialOccasion}
+                    </p><p className="text-xs text-[#DFBE7B] mt-1"><strong>Channel:</strong> {selectedBooking.formData.attribution?.channel || 'Unknown'} · <strong>Source:</strong> {selectedBooking.formData.attribution?.source || 'Untracked / historic'}{selectedBooking.formData.attribution?.landingPage && <> · <strong>Landing:</strong> {selectedBooking.formData.attribution.landingPage}</>}{selectedBooking.formData.attribution?.campaign && <> · <strong>Campaign:</strong> {selectedBooking.formData.attribution.campaign}</>}
                     </p>
                     {selectedBooking.formData.durationHours && selectedBooking.formData.seatingArea === 'Karaoke Room' && (
                       <p className="text-xs text-[#DFBE7B] mt-0.5"><strong>Session:</strong> {selectedBooking.formData.durationHours} hours · <strong>Total:</strong> {selectedBooking.formData.totalPricePence == null ? 'Not set' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(selectedBooking.formData.totalPricePence / 100)}</p>
@@ -1813,6 +1821,10 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                 </select>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold" htmlFor="booking-channel">Booking channel</label><select id="booking-channel" className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs" value={newBooking.attribution?.channel || 'Manual / unknown'} onChange={e=>setNewBooking({...newBooking,attribution:{channel:e.target.value,source:newBooking.attribution?.source||'Direct / unknown',landingPage:null,campaign:null,medium:null}})}>{CHANNELS.filter(v=>v!=='Website').map(v=><option key={v}>{v}</option>)}</select></div>
+                <div><label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold" htmlFor="booking-source">How did they hear about us?</label><select id="booking-source" className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs" value={newBooking.attribution?.source || 'Direct / unknown'} onChange={e=>setNewBooking({...newBooking,attribution:{channel:newBooking.attribution?.channel||'Manual / unknown',source:e.target.value,landingPage:null,campaign:null,medium:null}})}>{SOURCES.map(v=><option key={v}>{v}</option>)}</select></div>
+              </div>
               <div>
                 <label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold">Dietary Notes / Requests</label>
                 <input
@@ -1854,6 +1866,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
         <button type="button" onClick={() => setActiveAdminTab('blocked-dates')} aria-current={activeAdminTab === 'blocked-dates' ? 'page' : undefined}>
           <CalendarX className="h-5 w-5" /><span>Spaces</span>
         </button>
+        <button type="button" onClick={() => setActiveAdminTab('analytics')} aria-current={activeAdminTab === 'analytics' ? 'page' : undefined}><Info className="h-5 w-5"/><span>Analytics</span></button>
         <button type="button" onClick={() => setActiveAdminTab('settings')} aria-current={activeAdminTab === 'settings' ? 'page' : undefined}>
           <Sliders className="h-5 w-5" /><span>More</span>
         </button>

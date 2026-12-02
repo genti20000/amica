@@ -3,6 +3,7 @@ import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
 import { appliesToKaraoke, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
 import React, { useState, useMemo, useEffect } from 'react';
+import { captureAttribution } from '../lib/bookingAttribution.js';
 import { PageId, BookingFormData, BookingConfirmation } from '../types';
 import {
   saveBooking,
@@ -50,7 +51,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     email: '',
     phone: '',
     dietaryNotes: '',
-    specialOccasion: 'Casual Dining & Drinks'
+    specialOccasion: 'Casual Dining & Drinks',
+    attribution: captureAttribution(window.location.href,document.referrer)
   });
 
   const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);

@@ -26,7 +26,10 @@ export interface EventItem {
   image?: string;
 }
 
+export interface BookingAttribution { channel: string; source: string; landingPage: string | null; campaign: string | null; medium: string | null; }
+
 export interface BookingFormData {
+  attribution?: BookingAttribution | null;
   date: string;
   timeSlot: string;
   guests: number;

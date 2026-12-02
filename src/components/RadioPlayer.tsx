@@ -1,17 +1,17 @@
-import React, {useEffect,useRef} from 'react';
+import React,{useEffect,useRef} from 'react';
 export function RadioPlayer(){
-  const host=useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    const el=document.createElement('amica-radio-player');
-    const parent=host.current;
-    parent?.appendChild(el);
-    if(!customElements.get('amica-radio-player')&&!document.querySelector('script[data-amica-radio]')){
-      const script=document.createElement('script');script.src='/radio/player.js';script.defer=true;script.dataset.amicaRadio='true';document.head.appendChild(script);
-    }
-    return()=>{el.remove();};
-  },[]);
-  return <section aria-label="AMICA Radio" className="mx-auto max-w-[760px] border-y border-[#D4B887]/30 bg-[#160b0e] px-4 py-4">
-    <div ref={host}/><noscript><a href="/radio" className="text-[#D4B887]">Discover AMICA Radio</a></noscript>
-    <div className="mt-2 text-center text-[11px]"><a href="/radio" className="text-[#D4B887] hover:underline">The sound of AMICA</a></div>
-  </section>;
+ const host=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const el=document.createElement('amica-radio-player'),parent=host.current;parent?.appendChild(el);
+  if(!customElements.get('amica-radio-player')&&!document.querySelector('script[data-amica-radio]')){const script=document.createElement('script');script.src='/radio/player.js';script.defer=true;script.dataset.amicaRadio='true';document.head.appendChild(script);}
+  return()=>el.remove();
+ },[]);
+ return <section aria-label="AMICA Radio" className="mx-auto max-w-[760px] border-y border-[#D4B887]/30 bg-[#160b0e] px-4 py-5">
+   <div className="amica-radio-art" aria-hidden="true">
+     <div className="amica-radio-frame amica-radio-vinyl"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#141014" stroke="#A48A63"/>{Array.from({length:15},(_,i)=><circle key={i} cx="60" cy="60" r={20+i*2.25} fill="none" stroke="#493c42" strokeWidth=".65"/>)}<circle cx="60" cy="60" r="19" fill="#81273b"/><text x="60" y="58" fill="#e3c18a" fontSize="8" fontFamily="Georgia" textAnchor="middle">AMICA</text><circle cx="60" cy="65" r="2" fill="#160d11"/><path d="M22 26A49 49 0 0 1 69 12" stroke="#99836a" opacity=".55" strokeWidth="3" fill="none"/></svg></div>
+     <div className="amica-radio-frame amica-radio-logo"><svg viewBox="0 0 120 120"><path d="M23 103V48a37 37 0 0 1 74 0v55" fill="none" stroke="#c7a56c" strokeWidth="2"/><path d="M33 103V48a27 27 0 0 1 54 0v55" fill="none" stroke="#9b7750" strokeWidth=".7"/><path d="M39 42h42L60 66Z M60 66v22M47 88h26" stroke="#e0bb7a" strokeWidth="2" fill="none" strokeLinejoin="round"/><path d="M43 49h34L60 63Z" fill="#9b324a"/><circle cx="70" cy="45" r="5" fill="#d5ac70"/><path d="M73 38l-7 15" stroke="#d5ac70"/><text x="60" y="113" fill="#e3c18a" fontFamily="Georgia" fontSize="9" letterSpacing="3" textAnchor="middle">AMICA</text></svg></div>
+     <div className="amica-radio-frame amica-radio-cabaret"><svg viewBox="0 0 180 120"><defs><linearGradient id="cabaretSeat" x2="1" y2="1"><stop stopColor="#983a50"/><stop offset="1" stopColor="#36131e"/></linearGradient></defs><path d="M15 94Q20 69 46 78L142 89Q164 89 169 106H15Z" fill="url(#cabaretSeat)" stroke="#c7a56c"/><path d="M24 106v10m133-10v10" stroke="#c7a56c" strokeWidth="3"/><path d="M42 82Q29 71 34 60Q43 47 52 62L58 74Q73 73 85 82L95 94H43Z" fill="#100b10" stroke="#d1ad79" strokeWidth=".8"/><ellipse cx="40" cy="62" rx="8" ry="10" fill="#d3a177" transform="rotate(-26 40 62)"/><path d="M29 64Q22 50 34 45Q47 42 49 55Q37 49 33 66Z" fill="#140e14" stroke="#b99064" strokeWidth=".7"/><path d="M40 69Q50 78 62 81L78 77Q89 73 98 81L108 91L91 99L64 94L47 86Z" fill="#721e35" stroke="#d1ad79" strokeWidth="1"/><path d="M95 87Q111 70 119 54L139 20" stroke="#191117" strokeWidth="13" fill="none" strokeLinecap="round"/><path d="M101 89Q123 78 132 62L158 31" stroke="#2c1925" strokeWidth="12" fill="none" strokeLinecap="round"/><path d="M95 87Q111 70 119 54L139 20M101 89Q123 78 132 62L158 31" stroke="#c8a36e" strokeWidth=".8" fill="none"/><path d="M136 19l5-9 7 1-2 5-7 8m16 7 7-8 7 3-4 5-7 4" fill="#8b243d" stroke="#d8b47c" strokeWidth="1"/><path d="M42 76Q30 83 23 77" stroke="#d3a177" strokeWidth="4" strokeLinecap="round" fill="none"/><path d="M12 15h156M12 19h156" stroke="#a18055" strokeWidth=".6"/><text x="90" y="12" fontFamily="Georgia" fontSize="8" letterSpacing="3" textAnchor="middle" fill="#c7a56c">AFTER HOURS</text></svg></div>
+   </div><div className="text-center pb-3"><p className="text-[10px] tracking-[.28em] uppercase text-[#D4B887]">The sound of Soho</p><h2 className="font-['Cinzel',serif] text-xl sm:text-2xl text-[#E6C999]">AMICA RADIO</h2><p className="text-xs text-[#CCB08A]">Aperitivo · Jazz · Soul · After Hours</p></div>
+   <div ref={host}/><div className="mt-3 text-center text-[11px]"><a href="/radio" className="text-[#D4B887] hover:underline">Discover AMICA Radio</a></div>
+ </section>;
 }
