@@ -244,19 +244,19 @@
     },
     {
       "source": "/admin",
-      "destination": "/index.html"
+      "destination": "/staff-app/index.html"
     },
     {
       "source": "/admin/",
-      "destination": "/index.html"
+      "destination": "/staff-app/index.html"
     },
     {
       "source": "/karaoke-booking",
-      "destination": "/index.html"
+      "destination": "/karaoke-booking/index.html"
     },
     {
       "source": "/karaoke-booking/",
-      "destination": "/index.html"
+      "destination": "/karaoke-booking/index.html"
     },
     {
       "source": "/private-hire",
@@ -355,6 +355,15 @@
     },
     {
       "source": "/membership/admin/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/staff-app/:path*",
       "headers": [
         {
           "key": "X-Robots-Tag",
