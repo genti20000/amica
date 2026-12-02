@@ -518,7 +518,7 @@
     bottom: 0;
     left: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 8px 8px max(8px, env(safe-area-inset-bottom));
     border-top: 1px solid #e4dcd3;
     background: rgba(255, 254, 250, .97);
@@ -608,3 +608,21 @@
 @keyframes amicaRadioCycle{0%{opacity:0;transform:scale(.94)}5%,28%{opacity:1;transform:scale(1)}34%,100%{opacity:0;transform:scale(1.035)}}
 @keyframes amicaRadioSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.amica-radio-frame,.amica-radio-frame svg{animation:none!important;transform:none!important}.amica-radio-vinyl{opacity:1}.amica-radio-logo,.amica-radio-cabaret{opacity:0}}
+
+/* The third radio stage has articulated legs and heels, not only a crossfade.
+   Six seconds per scene, with the same eighteen-second loop for each part. */
+.amica-radio-art{width:min(280px,80vw);height:168px;}
+.amica-radio-frame svg{height:156px;}
+.amica-radio-cabaret svg{overflow:visible;}
+.cabaret-front-leg,.cabaret-back-leg{transform-box:view-box;}
+.cabaret-front-leg{transform-origin:100px 102px;animation:cabaretFront 3s ease-in-out infinite;}
+.cabaret-back-leg{transform-origin:104px 103px;animation:cabaretBack 3s ease-in-out infinite;}
+.cabaret-spotlight{animation:cabaretGlow 3s ease-in-out infinite;}
+@keyframes cabaretFront{0%,100%{transform:rotate(-5deg)}48%{transform:rotate(12deg)}72%{transform:rotate(4deg)}}
+@keyframes cabaretBack{0%,100%{transform:rotate(5deg)}48%{transform:rotate(-10deg)}72%{transform:rotate(-3deg)}}
+@keyframes cabaretGlow{0%,100%{opacity:.75}50%{opacity:1}}
+.amica-radio-art.is-paused,.amica-radio-art.is-paused *{animation-play-state:paused!important;}
+@media(prefers-reduced-motion:reduce){
+ .amica-radio-art *{animation:none!important;transform:none!important}
+ .amica-radio-pause{display:none}
+}
