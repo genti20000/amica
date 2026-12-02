@@ -115,7 +115,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     date: defaultBookingDate,
     timeSlot: '19:00',
     guests: 4,
-    seatingArea: 'Arched Wine Vault Booth',
+    seatingArea: 'First Available Table',
     name: '',
     email: '',
     phone: '',
@@ -288,7 +288,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
       date: todayStr,
       timeSlot: '19:00',
       guests: 4,
-      seatingArea: 'Arched Wine Vault Booth',
+      seatingArea: 'First Available Table',
       name: '',
       email: '',
       phone: '',
@@ -1764,7 +1764,6 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                   onChange={(e) => setNewBooking({ ...newBooking, seatingArea: e.target.value })}
                   className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs text-[#FDFBF7]"
                 >
-                  <option value="Arched Wine Vault Booth">Arched Wine Vault Booth (2–8 Pax)</option>
                   <option value="Brass Cocktail Counter & High Bar">Brass Cocktail Counter & High Bar (1–4 Pax)</option>
                   <option value="Plush Velvet Banquette">Plush Velvet Banquette (2–6 Pax)</option>
                   <option value="Semi-Private Feasting Vault">Semi-Private Feasting Vault (7–14 Pax)</option>
@@ -1806,6 +1805,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                   className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs text-[#FDFBF7]"
                 >
                   <option value="Casual Dining & Drinks">Casual Dining & Drinks</option>
+                  <option value="Pre-Theatre Dining">Pre-Theatre Dining</option>
                   <option value="Birthday Celebration">Birthday Celebration</option>
                   <option value="Anniversary / Date Night">Anniversary / Date Night</option>
                   <option value="Group Celebration (Feasting)">Group Celebration (Feasting)</option>
