@@ -597,3 +597,14 @@
 @media (prefers-reduced-motion: reduce) {
   .amica-admin *, .amica-admin *::before, .amica-admin *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+
+/* AMICA Radio — vinyl, arch-and-glass emblem, original cabaret silhouette. */
+.amica-radio-art{position:relative;width:min(240px,75vw);height:156px;margin:0 auto 8px;overflow:hidden;}
+.amica-radio-frame{position:absolute;inset:0;display:grid;place-items:center;opacity:0;animation:amicaRadioCycle 18s infinite both;}
+.amica-radio-frame svg{height:144px;max-width:100%;width:auto;}
+.amica-radio-vinyl{animation-delay:0s;}.amica-radio-vinyl svg{animation:amicaRadioSpin 10s linear infinite;}
+.amica-radio-logo{animation-delay:-12s;}.amica-radio-cabaret{animation-delay:-6s;}
+@keyframes amicaRadioCycle{0%{opacity:0;transform:scale(.94)}5%,28%{opacity:1;transform:scale(1)}34%,100%{opacity:0;transform:scale(1.035)}}
+@keyframes amicaRadioSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.amica-radio-frame,.amica-radio-frame svg{animation:none!important;transform:none!important}.amica-radio-vinyl{opacity:1}.amica-radio-logo,.amica-radio-cabaret{opacity:0}}

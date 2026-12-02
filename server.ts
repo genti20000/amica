@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual, randomBytes, randomUUID } from 'node:crypto';
 import express from 'express';
+import { sanitizeAttribution } from './src/lib/bookingAttribution.js';
 import { installMemberOperations } from './server/membershipOps.js';
 import { installJobsAdmin } from './server/jobsOps.js';
 import path from 'path';
@@ -239,6 +240,7 @@ async function configureServer() {
         dietary_notes: formData.dietaryNotes || '',
         ip_address: clientIp,
         ...(karaoke ? {duration_minutes:hours*60,total_price_pence:guests*1500+(hours-2)*9000,statusOverride:'Confirmed'} : {}),
+        booking_attribution: sanitizeAttribution(formData.attribution,'manual'),
         actor: 'ADMIN_PORTAL',
         bypassCutoff: true
       });
@@ -257,7 +259,8 @@ async function configureServer() {
           durationHours:(created.duration_minutes||120)/60,totalPricePence:created.total_price_pence,
           seatingArea: created.seating_area,
           dietaryNotes: created.dietary_notes || '',
-          specialOccasion: created.special_occasion || 'Casual Dining & Drinks'
+          specialOccasion: created.special_occasion || 'Casual Dining & Drinks',
+          attribution: created.booking_attribution ?? null
         }
       };
       return res.status(201).json({ success: true, booking });
@@ -298,7 +301,8 @@ async function configureServer() {
           totalPricePence: r.total_price_pence,
           seatingArea: r.seating_area,
           dietaryNotes: r.dietary_notes || '',
-          specialOccasion: r.special_occasion || 'None / Casual Aperitivo'
+          specialOccasion: r.special_occasion || 'None / Casual Aperitivo',
+          attribution: r.booking_attribution ?? null
         }
       }));
 
@@ -354,7 +358,8 @@ async function configureServer() {
             totalPricePence: reservation.total_price_pence,
             seatingArea: reservation.seating_area,
             dietaryNotes: reservation.dietary_notes || '',
-            specialOccasion: reservation.special_occasion || 'None'
+            specialOccasion: reservation.special_occasion || 'None',
+          attribution: reservation.booking_attribution ?? null
           }
         },
         auditLogs
@@ -398,7 +403,7 @@ async function configureServer() {
         reservation_date:formData.date,time_slot:formData.timeSlot,duration_minutes:durationHours*60,total_price_pence:totalPricePence,
         seating_area:'Karaoke Room',special_occasion:'Private Karaoke Room',dietary_notes:formData.dietaryNotes||'',
         ip_address:(req.headers['x-forwarded-for'] as string)||req.socket.remoteAddress||'127.0.0.1',actor:'GUEST_KARAOKE_CHECKOUT',
-        statusOverride:'Pending Payment',paymentStatus:'pending'});
+        booking_attribution:sanitizeAttribution(formData.attribution),statusOverride:'Pending Payment',paymentStatus:'pending'});
 
       const baseUrl='https://www.amicasoho.com';
       const params=new URLSearchParams();
@@ -544,6 +549,7 @@ async function configureServer() {
         special_occasion: isKaraokeBooking ? 'Private Karaoke Room' : (formData.specialOccasion || 'Casual Dining & Drinks'),
         dietary_notes: formData.dietaryNotes || '',
         ip_address: clientIp,
+        booking_attribution: sanitizeAttribution(formData.attribution),
         actor: isKaraokeBooking ? 'GUEST_KARAOKE_BOOKING' : 'GUEST_WEB_BOOKING'
       });
 
@@ -564,7 +570,8 @@ async function configureServer() {
           totalPricePence: created.total_price_pence,
           seatingArea: created.seating_area,
           dietaryNotes: created.dietary_notes || '',
-          specialOccasion: created.special_occasion || 'Casual Dining & Drinks'
+          specialOccasion: created.special_occasion || 'Casual Dining & Drinks',
+          attribution: created.booking_attribution ?? null
         }
       };
 
@@ -664,12 +671,12 @@ async function configureServer() {
         'Status',
         'Occasion',
         'Dietary Requirements',
-        'Created At'
+        'Created At', 'Booking Channel', 'Acquisition Source', 'Landing Page', 'Campaign', 'Medium'
       ];
 
       const csvRows = [headers.join(',')];
       for (const r of rows) {
-        const line = [r.booking_id,r.reservation_date,r.time_slot,r.guests,r.guest_name,r.email,r.phone,r.status,r.special_occasion||'',r.dietary_notes||'',r.created_at].map(value => {
+        const line = [r.booking_id,r.reservation_date,r.time_slot,r.guests,r.guest_name,r.email,r.phone,r.status,r.special_occasion||'',r.dietary_notes||'',r.created_at,r.booking_attribution?.channel||'Unknown',r.booking_attribution?.source||'Untracked / historic',r.booking_attribution?.landingPage||'',r.booking_attribution?.campaign||'',r.booking_attribution?.medium||''].map(value => {
           let text=String(value); if(/^[=+@\-\t\r]/.test(text))text="'"+text;
           return '"'+text.replace(/"/g,'""')+'"';
         });
