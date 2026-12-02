@@ -1,0 +1,3 @@
+# Local events maintenance
+
+Daily intelligence is delivered for editorial review. To refresh the public listings, replace data/local-events.json checked date and events with confirmed official information, retaining the venue registry. Commit to the release branch and deploy. The build filters expired entries and browsers hide dated entries when their end date passes or the dataset is more than 14 days old. Official venue links remain accessible. Do not invent showtimes, availability or event affiliation; AMICA does not sell external tickets. No Event structured data is used because AMICA is not the organiser. No live scraping or automatic publication is enabled.

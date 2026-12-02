@@ -1,0 +1,208 @@
+{
+  "checked": "2026-12-02",
+  "venues": [
+    {
+      "id": "ronnie",
+      "name": "Ronnie Scott's",
+      "category": "Jazz & soul",
+      "address": "47 Frith Street",
+      "url": "https://www.ronniescotts.co.uk/show-calendar",
+      "guide": "/near-ronnie-scotts"
+    },
+    {
+      "id": "soho",
+      "name": "Soho Theatre",
+      "category": "Comedy & theatre",
+      "address": "21 Dean Street",
+      "url": "https://sohotheatre.com/dean-street/",
+      "guide": "/near-soho-theatre"
+    },
+    {
+      "id": "pizza",
+      "name": "PizzaExpress Jazz Club",
+      "category": "Jazz",
+      "address": "10 Dean Street",
+      "url": "https://www.pizzaexpresslive.com/",
+      "guide": "/jazz-night-soho"
+    },
+    {
+      "id": "out",
+      "name": "Outernet Live",
+      "category": "Concerts",
+      "address": "Charing Cross Road",
+      "url": "https://www.outernet.com/events",
+      "guide": "/near-outernet-london"
+    },
+    {
+      "id": "lower",
+      "name": "The Lower Third",
+      "category": "Live music",
+      "address": "26 Denmark Street",
+      "url": "https://thelowerthird.co.uk/whats-on/",
+      "guide": "/near-outernet-london"
+    },
+    {
+      "id": "phoenix",
+      "name": "Phoenix Arts Club",
+      "category": "Cabaret",
+      "address": "1 Phoenix Street",
+      "url": "https://phoenixartsclub.com/whats-on",
+      "guide": "/pre-show-dining"
+    },
+    {
+      "id": "100",
+      "name": "The 100 Club",
+      "category": "Live music",
+      "address": "100 Oxford Street",
+      "url": "https://www.the100club.co.uk/events/",
+      "guide": "/pre-show-dining"
+    },
+    {
+      "id": "cinema",
+      "name": "Prince Charles Cinema",
+      "category": "Cinema",
+      "address": "7 Leicester Place",
+      "url": "https://princecharlescinema.com/whats-on/",
+      "guide": "/pre-show-dining"
+    },
+    {
+      "id": "comedy",
+      "name": "The Comedy Store",
+      "category": "Comedy",
+      "address": "1a Oxendon Street",
+      "url": "https://london.thecomedystore.co.uk/whats-on/",
+      "guide": "/comedy-night-soho"
+    },
+    {
+      "id": "place",
+      "name": "@sohoplace",
+      "category": "Theatre",
+      "address": "4 Soho Place",
+      "url": "https://sohoplace.org/whats-on/",
+      "guide": "/pre-theatre"
+    }
+  ],
+  "events": [
+    {
+      "venue": "ronnie",
+      "name": "A Georgia Cécile Kinda Christmas!",
+      "start": "2026-12-03",
+      "end": "2026-12-03",
+      "time": "Check venue for show time",
+      "url": "https://www.ronniescotts.co.uk/find-a-show/a-georgia-c%C3%A9cile-kinda-christmas"
+    },
+    {
+      "venue": "ronnie",
+      "name": "Vanessa Haynes presents Aretha Franklin – Queen of Soul",
+      "start": "2026-12-04",
+      "end": "2026-12-05",
+      "time": "Check venue for show time",
+      "url": "https://www.ronniescotts.co.uk/find-a-show/vanessa-haynes"
+    },
+    {
+      "venue": "soho",
+      "name": "REVOLVER",
+      "start": "2026-12-02",
+      "end": "2026-12-05",
+      "time": "19:00 performance",
+      "url": "https://sohotheatre.com/dean-street/"
+    },
+    {
+      "venue": "soho",
+      "name": "Pink Rabbit",
+      "start": "2026-12-02",
+      "end": "2026-12-12",
+      "time": "18:45 or 15:00; check date",
+      "url": "https://sohotheatre.com/dean-street/"
+    },
+    {
+      "venue": "soho",
+      "name": "Vir Das: The Test Run",
+      "start": "2026-12-07",
+      "end": "2026-12-23",
+      "time": "21:00 or 15:30; check date",
+      "url": "https://sohotheatre.com/whats-on-sale-this-week/page/2/"
+    },
+    {
+      "venue": "pizza",
+      "name": "Dave O’Higgins Quartet",
+      "start": "2026-12-03",
+      "end": "2026-12-03",
+      "time": "Doors 18:30 · show 20:00",
+      "url": "https://www.pizzaexpresslive.com/whats-on/dave-ohiggins-coltrane"
+    },
+    {
+      "venue": "pizza",
+      "name": "Claire Martin's Early Christmas Cracker",
+      "start": "2026-12-07",
+      "end": "2026-12-08",
+      "time": "Doors 18:30 · show 20:00",
+      "url": "https://www.pizzaexpresslive.com/whats-on/claire-martins-christmas-cracker"
+    },
+    {
+      "venue": "pizza",
+      "name": "Jay Rayner Sextet",
+      "start": "2026-12-10",
+      "end": "2026-12-10",
+      "time": "Doors 18:30 · show 20:00",
+      "url": "https://www.pizzaexpresslive.com/whats-on/jazz-up-the-80s-with-the-jay-rayner-sextet-5",
+      "status": "Sold out when checked"
+    },
+    {
+      "venue": "out",
+      "name": "Headache",
+      "start": "2026-12-02",
+      "end": "2026-12-02",
+      "time": "Listed 19:00",
+      "url": "https://www.outernet.com/events"
+    },
+    {
+      "venue": "out",
+      "name": "Labyrinth presents okgiorgio x parisi Live",
+      "start": "2026-12-05",
+      "end": "2026-12-05",
+      "time": "Listed 22:00",
+      "url": "https://www.outernet.com/events"
+    },
+    {
+      "venue": "out",
+      "name": "Nemzzz",
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "time": "Listed 19:00",
+      "url": "https://www.outernet.com/events/outernet-live"
+    },
+    {
+      "venue": "out",
+      "name": "Joshua Idehen",
+      "start": "2026-12-08",
+      "end": "2026-12-08",
+      "time": "Listed 19:00",
+      "url": "https://www.outernet.com/events/outernet-live"
+    },
+    {
+      "venue": "100",
+      "name": "Welly + Slumber + Aki Oke",
+      "start": "2026-12-03",
+      "end": "2026-12-03",
+      "time": "Listed 19:30–23:00",
+      "url": "https://www.the100club.co.uk/events/"
+    },
+    {
+      "venue": "100",
+      "name": "More Stompin’ at the 100 Club",
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "time": "Listed 19:30–23:00",
+      "url": "https://www.the100club.co.uk/events/"
+    },
+    {
+      "venue": "comedy",
+      "name": "The Comedy Store Players",
+      "start": "2026-12-06",
+      "end": "2026-12-06",
+      "time": "Listed 19:30",
+      "url": "https://london.thecomedystore.co.uk/whats-on/"
+    }
+  ]
+}
