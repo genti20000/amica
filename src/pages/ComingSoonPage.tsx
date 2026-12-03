@@ -16,15 +16,23 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
   }, []);
   return <div className="bg-[#080505] text-[#F7EFE1] pb-28">
     <div className="w-full">
-      <h1 className="sr-only">AMICA Soho — 23 Frith Street</h1>
+      <h1 className="sr-only">AMICA Soho: Italian dining and cocktails on Frith Street</h1>
       <div className="relative w-full overflow-hidden bg-[#080505] sm:mx-auto sm:max-w-[1200px] sm:h-[min(76svh,900px)] sm:min-h-[560px]">
-        <img
-          src="/images/amica-entrance-retouched.jpg"
-          alt="AMICA Soho’s burgundy canopy and entrance at 23 Frith Street, framed by plants and warm lights"
-          className="block h-auto w-full sm:absolute sm:inset-0 sm:h-full sm:object-cover sm:object-[50%_30%]"
-          sizes="100vw"
-          fetchPriority="high"
-        />
+        <picture>
+          <source
+            type="image/webp"
+            srcSet="/images/amica-entrance-480.webp 480w, /images/amica-entrance-768.webp 768w, /images/amica-entrance-1091.webp 1091w"
+            sizes="(min-width: 1200px) 1200px, 100vw"
+          />
+          <img
+            src="/images/amica-entrance-retouched.jpg"
+            alt="AMICA Soho’s burgundy canopy and entrance at 23 Frith Street, framed by plants and warm lights"
+            className="block h-auto w-full sm:absolute sm:inset-0 sm:h-full sm:object-cover sm:object-[50%_30%]"
+            width={1091}
+            height={1441}
+            fetchPriority="high"
+          />
+        </picture>
         <nav aria-label="Social links and menu" className="absolute inset-x-0 bottom-[3%] z-10 px-4 sm:px-8">
           <div className="mb-3 flex flex-col items-center gap-1 pt-2">
             <a
@@ -66,6 +74,19 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
           </div>
         </nav>
       </div>
+      <section aria-label="Dining and private hire" className="mx-auto max-w-[760px] px-4 py-5 text-center sm:px-8">
+        <p className="text-sm leading-relaxed text-[#E9D6B6]">
+          Italian small plates, pre-theatre dining and signature cocktails at 23 Frith Street, Soho.
+        </p>
+        <nav aria-label="Explore AMICA Soho" className="mt-1 flex flex-wrap justify-center gap-x-5 text-xs text-[#F0D7A7] sm:gap-x-7">
+          <a href="/pre-theatre" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+            Pre-theatre Dining
+          </a>
+          <a href="/private-hire" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+            Private Hire
+          </a>
+        </nav>
+      </section>
       <RadioPlayer />
       <footer className="bg-[#080505] px-4 py-5 text-center">
         <a href="mailto:info@amicasoho.com" className="text-xs text-[#E9D6B6] hover:underline">info@amicasoho.com</a>
