@@ -1,7 +1,9 @@
 {
-  "enabled": false,
-  "streamUrl": null,
-  "programme": "AMICA Selects",
-  "format": "Curated jazz, soul, Italian lounge and late-night sounds",
-  "status": "Broadcast not yet available"
+  "enabled": true,
+  "mode": "recorded",
+  "streamUrl": "https://pub-aedd6ae2dca6465dbeddcb859ad39dba.r2.dev/Take%20me.mp3",
+  "programme": "AMICA Originals",
+  "trackTitle": "Take me",
+  "format": "Original music",
+  "loop": true
 }
