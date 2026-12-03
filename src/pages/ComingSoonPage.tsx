@@ -5,16 +5,19 @@ import { PageId } from '../types';
 interface ComingSoonPageProps { onNavigate?: (page: PageId) => void; onOpenLogin?: () => void; isUnlocked?: boolean; onLockSite?: () => void; }
 export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) => {
   const [scrolling, setScrolling] = useState(false);
+  const [radioRevealed, setRadioRevealed] = useState(false);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const onScroll = () => {
+      setRadioRevealed(window.scrollY >= 24);
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setScrolling(true);
       clearTimeout(timer); timer = setTimeout(() => setScrolling(false), 400);
     };
+    setRadioRevealed(window.scrollY >= 24);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); clearTimeout(timer); };
   }, []);
-  return <div className="bg-[#080505] text-[#F7EFE1] pb-28">
+  return <div className="min-h-[calc(100svh+64px)] bg-[#080505] text-[#F7EFE1] pb-28">
     <div className="w-full">
       <h1 className="sr-only">AMICA Soho — 23 Frith Street</h1>
       <div className="relative w-full overflow-hidden bg-[#080505] sm:mx-auto sm:w-fit sm:max-w-[1200px]">
@@ -66,7 +69,10 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
           </div>
         </nav>
       </div>
-      <RadioPlayer />
+      {/* Keep the player mounted so scrolling does not interrupt playback. */}
+      <div style={{ visibility: radioRevealed ? 'visible' : 'hidden' }}>
+        <RadioPlayer />
+      </div>
       <footer className="bg-[#080505] px-4 py-5 text-center">
         <a href="mailto:info@amicasoho.com" className="text-xs text-[#E9D6B6] hover:underline">info@amicasoho.com</a>
         <span className="mx-3 text-[#D4B887]/50">·</span><a href="/membership" className="text-xs text-[#E9D6B6] hover:underline">Apply for Membership</a>
