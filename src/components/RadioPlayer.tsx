@@ -3,9 +3,33 @@ export function RadioPlayer(){
  const host=useRef<HTMLDivElement>(null);
  const [paused,setPaused]=useState(false);
  useEffect(()=>{
-  const el=document.createElement('amica-radio-player'),parent=host.current;parent?.appendChild(el);
-  if(!customElements.get('amica-radio-player')&&!document.querySelector('script[data-amica-radio]')){const script=document.createElement('script');script.src='/radio/player.js';script.defer=true;script.dataset.amicaRadio='true';document.head.appendChild(script);}
-  return()=>el.remove();
+  const parent=host.current;
+  if(!parent)return;
+  let player: HTMLElement | undefined;
+  const loadPlayer=()=>{
+   if(player)return;
+   player=document.createElement('amica-radio-player');
+   parent.appendChild(player);
+   if(!customElements.get('amica-radio-player')&&!document.querySelector('script[data-amica-radio]')){
+    const script=document.createElement('script');
+    script.src='/radio/player.js';
+    script.defer=true;
+    script.dataset.amicaRadio='true';
+    document.head.appendChild(script);
+   }
+  };
+  if(!('IntersectionObserver' in window)){
+   loadPlayer();
+   return()=>player?.remove();
+  }
+  const observer=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting)){
+    observer.disconnect();
+    loadPlayer();
+   }
+  },{rootMargin:'240px'});
+  observer.observe(parent);
+  return()=>{observer.disconnect();player?.remove();};
  },[]);
  return <section aria-label="AMICA Radio" className="mx-auto max-w-[760px] border-y border-[#D4B887]/30 bg-[#160b0e] px-4 py-5">
    <div className={"amica-radio-art"+(paused?" is-paused":"")} aria-hidden="true">
