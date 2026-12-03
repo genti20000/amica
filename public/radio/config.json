@@ -1,9 +1,9 @@
 {
   "enabled": true,
   "mode": "recorded",
-  "streamUrl": "https://pub-aedd6ae2dca6465dbeddcb859ad39dba.r2.dev/Take%20me.mp3",
+  "streamUrl": "https://pub-aedd6ae2dca6465dbeddcb859ad39dba.r2.dev/Here%20Comes%20Jonny%20%282%29.mp3",
   "programme": "AMICA Originals",
-  "trackTitle": "Take me",
+  "trackTitle": "Here Comes Jonny",
   "format": "Original music",
   "loop": true
 }
