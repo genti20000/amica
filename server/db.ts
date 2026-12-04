@@ -237,19 +237,20 @@ export async function settlePlanBHold(id:string,event:{type:'paid'|'release'|'ex
   });
 }
 export async function attachKaraokePaymentSession(bookingId: string, sessionId: string): Promise<void> {
+  if(isPlanB(bookingId)) throw new BookingValidationError('Use the PLAN B checkout binding.');
   await ensureReservationPricingColumns();
   const result = await db.query("UPDATE reservations SET payment_session_id=$1, updated_at=$2 WHERE booking_id=$3 AND status='Pending Payment' AND payment_status='pending' RETURNING booking_id", [sessionId,new Date().toISOString(),bookingId]);
   if (!result.rows.length) throw new Error('The pending karaoke reservation could not be linked to checkout.');
 }
 export async function getReservationByPaymentSession(sessionId: string): Promise<ReservationRow | null> {
   await ensureReservationPricingColumns();
-  return (await db.query('SELECT * FROM reservations WHERE payment_session_id=$1 LIMIT 1',[sessionId])).rows[0] || null;
+  return (await db.query("SELECT * FROM reservations WHERE payment_session_id=$1 AND booking_id NOT LIKE 'LKC-PLANB-%' LIMIT 1",[sessionId])).rows[0] || null;
 }
 export async function changeKaraokePaymentState(sessionId: string, state: 'paid' | 'expired' | 'failed'): Promise<{reservation: ReservationRow | null; changed: boolean}> {
   await ensureReservationPricingColumns();
   return transaction(async client => {
     await client.query('SELECT pg_advisory_xact_lock(230017)');
-    const current=(await client.query('SELECT * FROM reservations WHERE payment_session_id=$1 FOR UPDATE',[sessionId])).rows[0] as ReservationRow | undefined;
+    const current=(await client.query("SELECT * FROM reservations WHERE payment_session_id=$1 AND booking_id NOT LIKE 'LKC-PLANB-%' FOR UPDATE",[sessionId])).rows[0] as ReservationRow | undefined;
     if(!current) return {reservation:null,changed:false};
     if(current.payment_status!=='pending' || current.status!=='Pending Payment') return {reservation:current,changed:false};
     const paid=state==='paid';
@@ -260,6 +261,7 @@ export async function changeKaraokePaymentState(sessionId: string, state: 'paid'
   });
 }
 export async function failKaraokeCheckout(bookingId: string): Promise<void> {
+  if(isPlanB(bookingId)) throw new BookingValidationError('Use PLAN B settlement.');
   await ensureReservationPricingColumns();
   await transaction(async client => {
     await client.query('SELECT pg_advisory_xact_lock(230017)');
@@ -268,6 +270,7 @@ export async function failKaraokeCheckout(bookingId: string): Promise<void> {
   });
 }
 export async function cancelPendingKaraokePayment(bookingId: string, actor='GUEST_KARAOKE_CHECKOUT'): Promise<ReservationRow | null> {
+  if(isPlanB(bookingId)) throw new BookingValidationError('Use PLAN B settlement.');
   await ensureReservationPricingColumns();
   return transaction(async client => {
     await client.query('SELECT pg_advisory_xact_lock(230017)');
