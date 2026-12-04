@@ -117,7 +117,7 @@ export const resetBookings = async (): Promise<BookingConfirmation[]> => {
 // =========================================================================
 
 export interface BlockedDateItem {
-  scope?: 'all' | 'main';
+  scope?: 'all' | 'main' | 'karaoke';
   id: number;
   blocked_date: string;
   is_full_day: number | boolean;
@@ -163,7 +163,7 @@ export const saveTableOpeningTime = async (date:string,time:string): Promise<Rec
 
 export const fetchBlockedDates = async (): Promise<BlockedDateItem[]> => (await api('/api/system/blocked-dates')).data;
 
-export const addBlockedDate = async (data: {blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string}): Promise<BlockedDateItem[]> => {
+export const addBlockedDate = async (data: {blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string;scope?:'all'|'main'|'karaoke'}): Promise<BlockedDateItem[]> => {
   await api('/api/system/blocked-dates',writeOptions('POST',data)); return fetchBlockedDates();
 };
 

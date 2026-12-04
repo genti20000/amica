@@ -389,7 +389,7 @@ async function configureServer() {
         return res.status(400).json({success:false,error:'Choose a Wednesday to Saturday service date from today onwards.'});
       if(serviceInstant(formData.date,formData.timeSlot)+durationHours*3600000>serviceInstant(formData.date,'03:00'))
         return res.status(400).json({success:false,error:'This session would run past 3:00 AM. Choose an earlier time or shorter session.'});
-      const blocked=await isDateBlocked(formData.date,formData.timeSlot);
+      const blocked=await isDateBlocked(formData.date,formData.timeSlot,undefined,true,durationHours*60);
       if(blocked.blocked) return res.status(400).json({success:false,error:'This date or time is unavailable. Please choose another slot.'});
 
       bookingId='AMICA-'+randomUUID();
@@ -706,13 +706,14 @@ async function configureServer() {
   // Add a new blocked date / blackout window
   app.post('/api/system/blocked-dates', async (req, res) => {
     try {
-      const { blocked_date, is_full_day, start_time, end_time, reason, notes, actor } = req.body;
+      const { blocked_date, is_full_day, start_time, end_time, reason, notes, actor, scope } = req.body;
       const date = typeof blocked_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(blocked_date) ? new Date(blocked_date+'T12:00:00Z') : null;
       if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0,10)!==blocked_date || typeof reason!=='string' || !reason.trim() || typeof is_full_day!=='boolean') {
         return res.status(400).json({ success: false, error: 'Valid date, coverage and reason are required.' });
       }
 
       const created = await addBlockedDate({
+        scope,
         blocked_date,
         is_full_day: is_full_day !== false,
         start_time,

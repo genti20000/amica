@@ -4,7 +4,7 @@ import { supabaseCa } from './supabaseCa.js';
 import { isSpecialOpeningDate, isTableServiceDate } from '../src/lib/specialOpening.js';
 import { initialTableOpeningTimes, openingTimePrefix, validOpeningTime, permittedTableStart, serviceSlotMinute } from '../src/lib/tableOpeningTimes.js';
 import { serviceInstant } from '../src/lib/serviceTime.js';
-import { appliesToKaraoke, isFullDay, tableBlockClashes, validWindow } from '../src/lib/tableBlocks.js';
+import { appliesToKaraoke, appliesToRestaurant, isFullDay, tableBlockClashes, karaokeBlockClashes as karaokeWindowClashes, validWindow } from '../src/lib/tableBlocks.js';
 import { fitsBookingCapacity, fitsKaraokeCapacity, occupyingStatuses } from '../src/lib/bookingCapacity.js';
 export class BookingValidationError extends Error { name = 'BookingValidationError'; }
 
@@ -57,7 +57,7 @@ export interface BookingAuditRow {
 }
 
 export interface BlockedDateRow {
-  scope?: 'all' | 'main';
+  scope?: 'all' | 'main' | 'karaoke';
   id: number;
   blocked_date: string;
   is_full_day: number;
@@ -83,7 +83,7 @@ export async function getReservationById(bookingId: string): Promise<{ reservati
   return {reservation: booking.rows[0] || null, auditLogs: audit.rows};
 }
 
-const karaokeBlockClashes=(rows:any[],slot:string,hours:number)=>rows.some(r=>appliesToKaraoke(r) && (Number(r.is_full_day)===1 || (r.start_time && r.end_time && serviceMinutes(slot)<=serviceMinutes(r.end_time) && serviceMinutes(slot)+hours*60>serviceMinutes(r.start_time))));
+const karaokeBlockClashes=(rows:any[],slot:string,hours:number)=>rows.some(r=>karaokeWindowClashes(r,slot,hours*60));
 export async function karaokeSlots(date:string,hours:number,staff=false):Promise<string[]> {
   if (![3,4,5,6].includes(new Date(date+'T12:00:00Z').getUTCDay())) return [];
   await ensureReservationPricingColumns();
@@ -229,22 +229,23 @@ const serviceMinutes=(v:string)=>{const [h,m]=v.split(':').map(Number);return (h
 export async function isDateBlocked(date: string, slot?: string, client: pg.Pool | pg.PoolClient = db, karaoke=false, durationMinutes=120): Promise<{blocked:boolean; reason?:string}> {
   const rows=(await client.query('SELECT * FROM blocked_dates WHERE blocked_date=$1',[date])).rows;
   for(const r of rows) {
-    const blocked=karaoke ? appliesToKaraoke(r) && (isFullDay(r) || (slot && r.start_time && r.end_time && serviceMinutes(slot)>=serviceMinutes(r.start_time) && serviceMinutes(slot)<=serviceMinutes(r.end_time))) : (isFullDay(r) || (slot && tableBlockClashes(r,slot,durationMinutes)));
+    const blocked=karaoke ? appliesToKaraoke(r) && (isFullDay(r) || (slot && karaokeWindowClashes(r,slot,durationMinutes))) : appliesToRestaurant(r) && (isFullDay(r) || (slot && tableBlockClashes(r,slot,durationMinutes)));
     if(blocked)return {blocked:true,reason:r.reason};
   }
   return {blocked:false};
 }
-export async function addBlockedDate(data:{blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string;actor?:string}): Promise<BlockedDateRow> {
+export async function addBlockedDate(data:{blocked_date:string;is_full_day:boolean;start_time?:string;end_time?:string;reason:string;notes?:string;actor?:string;scope?:'all'|'main'|'karaoke'}): Promise<BlockedDateRow> {
   if(!data.is_full_day && !validWindow(data.start_time,data.end_time)) throw new BookingValidationError('Choose a start and end within the 12:00–03:00 service window.');
   return transaction(async client=>{
     await client.query('SELECT pg_advisory_xact_lock(230017)');
-    const values=[data.blocked_date,data.is_full_day?1:0,data.is_full_day?null:data.start_time,data.is_full_day?null:data.end_time,data.reason,data.notes||null,new Date().toISOString()];
-    // Legacy full-day closures keep their existing venue-wide behaviour; new timed closures are main dining only.
-    const sql=data.is_full_day
-      ? 'INSERT INTO blocked_dates (blocked_date,is_full_day,start_time,end_time,reason,notes,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *'
-      : "INSERT INTO blocked_dates (blocked_date,is_full_day,start_time,end_time,reason,notes,created_at,scope) VALUES ($1,$2,$3,$4,$5,$6,$7,'main') RETURNING *";
-    const r=await client.query(sql,values);
-    await logAudit('SYSTEM_SETTINGS','BLOCKED_DATE_ADDED',data.actor||'ADMIN_PORTAL',data.blocked_date+(data.is_full_day?' full day':` ${data.start_time}–${data.end_time} main dining`),client);
+    const scope = data.scope ?? (data.is_full_day ? 'all' : 'main');
+    if (!['all','main','karaoke'].includes(scope)) throw new BookingValidationError('Invalid closure area.');
+    const block={scope,is_full_day:data.is_full_day?1:0,start_time:data.start_time,end_time:data.end_time};
+    const existing=await client.query('SELECT seating_area,time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND status=ANY($2::text[])',[data.blocked_date,occupyingStatuses]);
+    if(existing.rows.some(row=>row.seating_area==='Karaoke Room' ? karaokeWindowClashes(block,row.time_slot,row.duration_minutes??120) : tableBlockClashes(block,row.time_slot,row.duration_minutes??120))) throw new BookingValidationError('This closure overlaps an active reservation. Resolve the booking before blocking the room.');
+    const values=[data.blocked_date,data.is_full_day?1:0,data.is_full_day?null:data.start_time,data.is_full_day?null:data.end_time,data.reason,data.notes||null,new Date().toISOString(),scope];
+    const r=await client.query('INSERT INTO blocked_dates (blocked_date,is_full_day,start_time,end_time,reason,notes,created_at,scope) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',values);
+    await logAudit('SYSTEM_SETTINGS','BLOCKED_DATE_ADDED',data.actor||'ADMIN_PORTAL',data.blocked_date+' '+scope+(data.is_full_day?' full day':` ${data.start_time}–${data.end_time}`),client);
     return r.rows[0];
   });
 }

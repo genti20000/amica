@@ -127,6 +127,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
   const [newBlock, setNewBlock] = useState({
     date: todayStr,
     isFullDay: false,
+    scope: 'main' as 'main'|'karaoke'|'all',
     startTime: '18:00',
     endTime: '21:00',
     reason: 'Full Venue Private Buyout',
@@ -309,6 +310,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     try {
       const updated = await addBlockedDate({
         blocked_date: newBlock.date,
+        scope: newBlock.scope,
         is_full_day: newBlock.isFullDay,
         start_time: newBlock.isFullDay ? undefined : newBlock.startTime,
         end_time: newBlock.isFullDay ? undefined : newBlock.endTime,
@@ -317,7 +319,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
       });
       setBlockedDates(updated);
       setIsBlockModalOpen(false);
-      showToast(newBlock.isFullDay ? `Date ${newBlock.date} blocked.` : `Main AMICA blocked ${newBlock.startTime}–${newBlock.endTime} on ${newBlock.date}.`);
+      showToast(`Closure saved for ${newBlock.date}.`);
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Failed to block date');
     }
@@ -931,7 +933,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
           <div role="group" aria-label="Calendar view" className="flex flex-wrap gap-2">{[['Venue calendar',false],['Private karaoke room',true]].map(([label,room])=><button key={String(label)} aria-pressed={roomView===room} className="min-h-11 rounded-lg border px-4" type="button" onClick={()=>setRoomView(room===true)}>{String(label)}</button>)}</div>
           {roomView ? <KaraokeRoomCalendar onSelect={handleSelectBooking} onSaved={()=>{void loadData().catch(()=>{});}}/> : <AdminCalendarView
             bookings={bookings}
-            blockedDates={blockedDates}
+            blockedDates={blockedDates.filter(b=>b.scope!=='karaoke')}
             specialOpenings={specialOpenings}
             onSetSpecialOpening={async (date, open) => { setSpecialOpenings(await saveSpecialOpening(date, open)); }}
             tableOpeningTimes={tableOpeningTimes}
@@ -963,7 +965,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                 </h3>
               </div>
               <p className="text-xs text-[#DFBE7B]/80 font-sans mt-1">
-                Block the main dining room for specific hours, or close the whole venue for an entire evening. Other times remain bookable.
+                Block the restaurant, karaoke room or entire venue for selected hours or an entire service day.
               </p>
             </div>
 
@@ -1030,7 +1032,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                           {block.blocked_date}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-red-950 border border-red-500/50 text-red-300 text-[10px] font-sans font-bold uppercase tracking-wider">
-                          {block.is_full_day ? 'Full Day Closed' : `${block.start_time} – ${block.end_time}${block.scope === 'main' ? ' · Main AMICA only' : ''}`}
+                          {block.is_full_day ? 'Full Day Closed' : `${block.start_time} – ${block.end_time}`} · {block.scope === 'main' ? 'Restaurant only' : block.scope === 'karaoke' ? 'Karaoke only' : 'Entire venue'}
                         </span>
                         <span className="text-xs font-semibold text-[#FDFBF7]">
                           {block.reason}
@@ -1278,6 +1280,16 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
               <div>
                 <label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold">
+                  Area to block
+                </label>
+                <select value={newBlock.scope} onChange={e=>setNewBlock({...newBlock,scope:e.target.value as 'main'|'karaoke'|'all'})} className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded">
+                  <option value="main">Restaurant only</option>
+                  <option value="karaoke">Karaoke room only</option>
+                  <option value="all">Entire venue</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold">
                   Coverage
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -1290,7 +1302,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                         : 'bg-[#140306] border border-[#DFBE7B]/20 text-[#DFBE7B]/70'
                     }`}
                   >
-                    Full Day (5pm – 3am)
+                    Full service day
                   </button>
                   <button
                     type="button"
@@ -1301,14 +1313,14 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                         : 'bg-[#140306] border border-[#DFBE7B]/20 text-[#DFBE7B]/70'
                     }`}
                   >
-                    Specific Hours (Main AMICA)
+                    Specific hours
                   </button>
                 </div>
               </div>
 
               {!newBlock.isFullDay && (
                 <div className="grid grid-cols-2 gap-3">
-                  <p className="col-span-2 text-[#DFBE7B]/90">Only main AMICA table bookings are blocked. Times are evening service times; 00:00–03:00 is the following morning. Existing reservations are not cancelled.</p>
+                  <p className="col-span-2 text-[#DFBE7B]/90">Only the selected area is blocked. Times are evening service times; 00:00–03:00 is the following morning. Closures cannot overlap active reservations.</p>
                   <div>
                     <label className="block text-[10px] uppercase text-[#DFBE7B] mb-1 font-semibold">Start Time</label>
                     <input
