@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { decideHold } from './planBHoldPolicy.mjs';
 import pg from 'pg';
 import { supabaseCa } from './supabaseCa.js';
 import { isSpecialOpeningDate, isTableServiceDate } from '../src/lib/specialOpening.js';
@@ -83,10 +84,33 @@ export async function getReservationById(bookingId: string): Promise<{ reservati
   return {reservation: booking.rows[0] || null, auditLogs: audit.rows};
 }
 
+// LKC holds use the existing reservations table so direct AMICA bookings and closures
+// see the same occupancy. The prefix is reserved for the authenticated integration.
+const PLAN_B_PREFIX='LKC-PLANB-';
+const PLAN_B_TTL_MS=40*60*1000;
+const isPlanB=(id:string)=>id.startsWith(PLAN_B_PREFIX);
+function requirePlanB() {
+  if (process.env.PLAN_B_ENABLED !== 'true') throw new BookingValidationError('PLAN B is disabled.');
+}
+function planBExpiry(row:ReservationRow) {
+  return new Date(row.created_at).getTime()+PLAN_B_TTL_MS;
+}
+async function expirePlanBHolds(client:pg.PoolClient) {
+  // Only called while the shared booking advisory lock is held. Never expire native AMICA checkout.
+  const rows=await client.query("UPDATE reservations SET status='Cancelled',payment_status='expired',updated_at=now() WHERE booking_id LIKE 'LKC-PLANB-%' AND status='Pending Payment' AND payment_status='pending' AND created_at::timestamptz <= clock_timestamp()-interval '40 minutes' RETURNING booking_id");
+  for(const row of rows.rows) await logAudit(row.booking_id,'PLAN_B_HOLD_EXPIRED','LKC_INTEGRATION','Temporary hold expired.',client);
+}
+export async function reapPlanBHolds() {
+  await transaction(async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(230017)');
+    await expirePlanBHolds(client);
+  });
+}
 const karaokeBlockClashes=(rows:any[],slot:string,hours:number)=>rows.some(r=>karaokeWindowClashes(r,slot,hours*60));
 export async function karaokeSlots(date:string,hours:number,staff=false):Promise<string[]> {
   if (![3,4,5,6].includes(new Date(date+'T12:00:00Z').getUTCDay())) return [];
   await ensureReservationPricingColumns();
+  if(process.env.PLAN_B_ENABLED==='true') await reapPlanBHolds();
   const [booked,blocks,settings]=await Promise.all([
     db.query('SELECT guests,reservation_date,time_slot,duration_minutes FROM reservations WHERE seating_area=$1 AND reservation_date=$2 AND status=ANY($3::text[])',['Karaoke Room',date,occupyingStatuses]),
     db.query("SELECT is_full_day,start_time,end_time,to_jsonb(blocked_dates)->>'scope' AS scope FROM blocked_dates WHERE blocked_date=$1",[date]),getVenueSettings()
@@ -121,11 +145,23 @@ async function ensureReservationPricingColumns() {
   }
   await pricingColumnsReady;
 }
-export async function createReservation(data: { booking_id?: string; guest_name: string; email: string; phone: string; guests: number; reservation_date: string; time_slot: string; seating_area: string; special_occasion?: string; dietary_notes?: string; ip_address?: string; actor?: string; bypassCutoff?: boolean; duration_minutes?: number; total_price_pence?: number; statusOverride?: string; paymentStatus?: string }): Promise<ReservationRow> {
+export async function createReservation(data: { booking_id?: string; guest_name: string; email: string; phone: string; guests: number; reservation_date: string; time_slot: string; seating_area: string; special_occasion?: string; dietary_notes?: string; ip_address?: string; actor?: string; bypassCutoff?: boolean; duration_minutes?: number; total_price_pence?: number; statusOverride?: string; paymentStatus?: string }, internalPlanB=false): Promise<ReservationRow> {
+  if (data.booking_id && isPlanB(data.booking_id) !== internalPlanB) throw new BookingValidationError('Invalid booking reference.');
+  if (internalPlanB) requirePlanB();
   await ensureReservationPricingColumns();
   return transaction(async client => {
     // Serialize booking creation with blackout changes to avoid a check/write race.
     await client.query('SELECT pg_advisory_xact_lock(230017)');
+    if (process.env.PLAN_B_ENABLED==='true') await expirePlanBHolds(client);
+    if (internalPlanB) {
+      const prior=(await client.query('SELECT * FROM reservations WHERE booking_id=$1 FOR UPDATE',[data.booking_id])).rows[0] as ReservationRow|undefined;
+      if(prior){
+        if(prior.reservation_date!==data.reservation_date || prior.time_slot!==data.time_slot || prior.guests!==data.guests || prior.duration_minutes!==data.duration_minutes || prior.total_price_pence!==data.total_price_pence || prior.email!==data.email.trim() || prior.phone!==data.phone.trim() || prior.guest_name!==data.guest_name.trim()) throw new BookingValidationError('Booking reference already used with different details.');
+        if(prior.status!=='Pending Payment'||prior.payment_status!=='pending') throw new BookingValidationError('Booking reference is no longer available.');
+        return prior;
+      }
+      if(serviceInstant(data.reservation_date,data.time_slot)<=Date.now()+PLAN_B_TTL_MS) throw new BookingValidationError('Not enough time for checkout before the session.');
+    }
     if (!(await acceptsServiceDate(client, data.reservation_date, data.seating_area === 'Karaoke Room'))) {
       throw new BookingValidationError('The venue is closed on the selected date.');
     }
@@ -151,6 +187,53 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     const result = await client.query(`INSERT INTO reservations (booking_id, guest_name, email, phone, guests, reservation_date, time_slot, seating_area, special_occasion, dietary_notes, status, qr_code_value, ip_address, created_at, updated_at, duration_minutes, total_price_pence, payment_status, payment_session_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11,$12,$13,$13,$15,$16,$17,NULL) RETURNING *`,[id,data.guest_name.trim(),data.email.trim(),data.phone.trim(),data.guests,data.reservation_date,data.time_slot,data.seating_area,data.special_occasion||'',data.dietary_notes||'',`AMICA-SOHO-${id}`,data.ip_address||null,now,status,durationMinutes,data.total_price_pence??null,paymentStatus]);
     await logAudit(id,status==='Pending Payment'?'RESERVATION_PENDING_PAYMENT':status==='Pending'?'RESERVATION_PENDING':'RESERVATION_CONFIRMED',data.actor||'GUEST_WEB_BOOKING',status==='Pending Payment'?'Karaoke reservation is awaiting secure payment.':`Reservation saved for ${data.guests} guests.`,client);
     return result.rows[0];
+  });
+}
+// These functions are server-only. Do not expose via an unauthenticated route.
+export async function createPlanBHold(input:{requestId:string;guest_name:string;email:string;phone:string;guests:number;date:string;slot:string;durationMinutes:number;amountPence:number}) {
+  requirePlanB();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.requestId)) throw new BookingValidationError('Invalid request ID.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Number.isFinite(Date.parse(input.date+'T12:00:00Z'))||new Date(input.date+'T12:00:00Z').toISOString().slice(0,10)!==input.date) throw new BookingValidationError('Invalid service date.');
+  if(!/^(?:(?:1[789]|2[0-3]):(?:00|30)|00:(?:00|30)|01:00)$/.test(input.slot)||![3,4,5,6].includes(new Date(input.date+'T12:00:00Z').getUTCDay())||!Number.isInteger(input.durationMinutes)||input.durationMinutes<120||input.durationMinutes>600||input.durationMinutes%60!==0||serviceInstant(input.date,input.slot)+input.durationMinutes*60000>serviceInstant(input.date,'03:00')) throw new BookingValidationError('Invalid karaoke service window.');
+  if(!Number.isInteger(input.guests)||input.guests<8||input.guests>15||!Number.isSafeInteger(input.amountPence)||input.amountPence<1||input.amountPence>1000000) throw new BookingValidationError('Invalid guest count or payment amount.');
+  if(typeof input.guest_name!=='string'||!input.guest_name.trim()||input.guest_name.length>100||typeof input.phone!=='string'||!input.phone.trim()||input.phone.length>30||typeof input.email!=='string'||input.email.length>128) throw new BookingValidationError('Invalid contact details.');
+  const reservation=await createReservation({booking_id:PLAN_B_PREFIX+input.requestId.toLowerCase(),guest_name:input.guest_name,email:input.email,phone:input.phone,guests:input.guests,reservation_date:input.date,time_slot:input.slot,duration_minutes:input.durationMinutes,total_price_pence:input.amountPence,seating_area:'Karaoke Room',special_occasion:'LKC PLAN B',actor:'LKC_INTEGRATION',statusOverride:'Pending Payment',paymentStatus:'pending'},true);
+  return {bookingId:reservation.booking_id,expiresAt:planBExpiry(reservation),paymentRef:reservation.payment_session_id};
+}
+export async function bindPlanBCheckout(id:string,paymentRef:string,checkoutExpiresAt:number) {
+  requirePlanB();
+  if(!isPlanB(id)||!/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(paymentRef)||!Number.isSafeInteger(checkoutExpiresAt)) throw new BookingValidationError('Invalid checkout.');
+  return transaction(async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(230017)');
+    const row=(await client.query('SELECT * FROM reservations WHERE booking_id=$1 FOR UPDATE',[id])).rows[0] as ReservationRow|undefined;
+    if(!row||row.status!=='Pending Payment'||row.payment_status!=='pending'||planBExpiry(row)<=Date.now()||checkoutExpiresAt<=Date.now()||checkoutExpiresAt>planBExpiry(row)) throw new BookingValidationError('Hold or checkout expired.');
+    if(row.payment_session_id&&row.payment_session_id!==paymentRef) throw new BookingValidationError('Checkout already attached.');
+    const existing=await client.query('SELECT 1 FROM reservations WHERE payment_session_id=$1 AND booking_id<>$2 LIMIT 1',[paymentRef,id]);
+    if(existing.rowCount) throw new BookingValidationError('Checkout reference already used.');
+    await client.query('UPDATE reservations SET payment_session_id=$1,updated_at=now() WHERE booking_id=$2',[paymentRef,id]);
+    return {bookingId:id,expiresAt:planBExpiry(row)};
+  });
+}
+export async function settlePlanBHold(id:string,event:{type:'paid'|'release'|'expire';paymentRef?:string;amount?:number;currency?:string;checkoutTerminal?:boolean}) {
+  // Must remain usable for in-flight payments even if new bookings are switched off.
+  if(!isPlanB(id)) throw new BookingValidationError('Invalid PLAN B reference.');
+  return transaction(async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(230017)');
+    const row=(await client.query('SELECT * FROM reservations WHERE booking_id=$1 FOR UPDATE',[id])).rows[0] as ReservationRow|undefined;
+    if(!row) throw new BookingValidationError('Hold not found.');
+    const state=row.status==='Pending Payment'&&row.payment_status==='pending'?'held':row.payment_status==='paid'?'confirmed':row.payment_status==='expired'?'expired':'released';
+    if(event.type==='release'&&row.payment_session_id&&event.paymentRef!==row.payment_session_id) throw new BookingValidationError('Checkout reference does not match.');
+    const decision=decideHold({state,expiresAt:planBExpiry(row),paymentRef:row.payment_session_id,expectedAmount:row.total_price_pence},event,Date.now());
+    if(decision.action==='confirm'){
+      await assertCapacity(client,row,id);
+      await client.query("UPDATE reservations SET status='Confirmed',payment_status='paid',updated_at=now() WHERE booking_id=$1",[id]);
+      await logAudit(id,'PLAN_B_CONFIRMED','LKC_INTEGRATION','Verified payment confirmed.',client);
+    } else if(state==='held'&&(decision.state==='expired'||decision.state==='released')){
+      await client.query("UPDATE reservations SET status='Cancelled',payment_status=$2,updated_at=now() WHERE booking_id=$1",[id,decision.state==='expired'?'expired':'failed']);
+      await logAudit(id,'PLAN_B_HOLD_RELEASED','LKC_INTEGRATION',decision.action,client);
+    }
+    // LKC must persist refund_required and reconcile it with Stripe idempotently.
+    return {bookingId:id,...decision};
   });
 }
 export async function attachKaraokePaymentSession(bookingId: string, sessionId: string): Promise<void> {
@@ -196,6 +279,7 @@ export async function cancelPendingKaraokePayment(bookingId: string, actor='GUES
 }
 
 export async function updateReservationStatus(id: string, status: string, actor='ADMIN_PORTAL', notes=''): Promise<ReservationRow | null> {
+  if (isPlanB(id)) throw new BookingValidationError('Manage PLAN B reservations through the LKC integration.');
   if (!['Confirmed','Auto-Confirmed','Pending','Seated','Completed','Cancelled','No-Show'].includes(status)) throw new Error('Invalid reservation status.');
   return transaction(async client => {
     await client.query('SELECT pg_advisory_xact_lock(230017)');
@@ -217,6 +301,7 @@ export async function updateReservationStatus(id: string, status: string, actor=
   });
 }
 export async function deleteReservation(id: string, actor='ADMIN_PORTAL', reason='Admin cancellation') {
+  if(isPlanB(id)) throw new BookingValidationError('Manage PLAN B reservations through the LKC integration.');
   return transaction(async client => { const result=await client.query("UPDATE reservations SET status='Cancelled', updated_at=$2 WHERE booking_id=$1 RETURNING *",[id,new Date().toISOString()]); if(!result.rows.length)return false; await logAudit(id,'CANCELLED_AND_ARCHIVED',actor,reason,client); return true; });
 }
 export async function getDatabaseMetadata() {
@@ -238,6 +323,7 @@ export async function addBlockedDate(data:{blocked_date:string;is_full_day:boole
   if(!data.is_full_day && !validWindow(data.start_time,data.end_time)) throw new BookingValidationError('Choose a start and end within the 12:00–03:00 service window.');
   return transaction(async client=>{
     await client.query('SELECT pg_advisory_xact_lock(230017)');
+    if(process.env.PLAN_B_ENABLED==='true') await expirePlanBHolds(client);
     const scope = data.scope ?? (data.is_full_day ? 'all' : 'main');
     if (!['all','main','karaoke'].includes(scope)) throw new BookingValidationError('Invalid closure area.');
     const block={scope,is_full_day:data.is_full_day?1:0,start_time:data.start_time,end_time:data.end_time};
