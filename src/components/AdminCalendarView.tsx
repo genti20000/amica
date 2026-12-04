@@ -1,3 +1,4 @@
+import { eveningCovers } from '../lib/eveningCovers.js';
 import { tableOpeningTime, tableStartSlots, openingOptions, serviceSlotMinute } from '../lib/tableOpeningTimes.js';
 import React, { useState, useMemo } from 'react';
 import {
@@ -84,7 +85,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
 
   const actualOpening = tableOpeningTime(currentDateStr,tableOpeningTimes??{});
   const selectedOpening = openingDraft?.date===currentDateStr?openingDraft.time:actualOpening;
-  const dailyTimeline = [...new Set([...tableStartSlots(currentDateStr,tableOpeningTimes??{},true),...timeSlots.filter(t=>bookings.some(b=>b.formData.date===currentDateStr&&b.formData.timeSlot===t)),...bookings.filter(b=>b.formData.date===currentDateStr).map(b=>b.formData.timeSlot)])].sort((a,b)=>serviceSlotMinute(a)-serviceSlotMinute(b));
+  const dailyTimeline = [...new Set([...tableStartSlots(currentDateStr,tableOpeningTimes??{},true),...timeSlots.filter(t=>bookings.some(b=>b.formData.date===currentDateStr&&b.formData.timeSlot.slice(0,5)===t)),...bookings.filter(b=>b.formData.date===currentDateStr).map(b=>b.formData.timeSlot.slice(0,5))])].sort((a,b)=>serviceSlotMinute(a)-serviceSlotMinute(b));
 
   // Start on the first regular service day and include all seven days.
   const weekDays = useMemo(() => {
@@ -183,9 +184,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
     return blockedDates.filter((b) => b.blocked_date === currentDateStr);
   }, [blockedDates, currentDateStr]);
 
-  const dayTotalCovers = useMemo(() => {
-    return dayBookings.reduce((acc, b) => acc + (b.formData.guests || 0), 0);
-  }, [dayBookings]);
+  const covers = eveningCovers(dayBookings, currentDateStr, dailyTimeline);
 
   return (
     <div className="bg-gradient-to-b from-[#180307] via-[#120205] to-[#0A0103] border border-[#DFBE7B]/30 rounded-2xl p-4 sm:p-7 shadow-2xl space-y-6">
@@ -308,8 +307,8 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                 <span className="font-mono font-bold text-emerald-400 text-sm">{dayBookings.length}</span>
               </div>
               <div className="bg-[#200A0E] px-3 py-1.5 rounded border border-[#DFBE7B]/30 text-center">
-                <span className="text-[10px] uppercase text-[#DFBE7B]/70 block">Total Pax</span>
-                <span className="font-mono font-bold text-[#FFEAA7] text-sm">{dayTotalCovers} Pax</span>
+                <span className="text-[10px] uppercase text-[#DFBE7B]/70 block">Booked guests</span>
+                <span className="font-mono font-bold text-[#FFEAA7] text-sm">{covers.total}</span>
               </div>
 
               <button
@@ -369,14 +368,19 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
           )}
           {/* Timeline Slots */}
           <div className="space-y-2">
+            <aside aria-label="Evening guest count" className="sticky top-1 z-10 ml-auto flex w-fit max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-0.5 rounded-lg border border-[#DFBE7B]/50 bg-[#1F070C] px-3 py-2 text-right text-[11px] text-[#DFBE7B] shadow-lg">
+              <span><strong className="text-sm tabular-nums text-[#FFEAA7]">{covers.total}</strong> booked guests</span>
+              <span>{covers.dinner} restaurant · {covers.karaoke} karaoke</span>
+            </aside>
+            <p className="text-right text-[11px] text-[#DFBE7B]/90">Right edge: running total by booking start time</p>
             {dailyTimeline.map((time) => {
-              const slotBookings = dayBookings.filter((b) => b.formData.timeSlot.includes(time));
+              const slotBookings = dayBookings.filter((b) => b.formData.timeSlot.slice(0,5) === time);
               const slotBlock = findTableBlock(dayBlocks,currentDateStr,time,120);
 
               return (
                 <div
                   key={time}
-                  className="bg-[#0D0204]/90 border border-[#DFBE7B]/20 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center gap-3 hover:border-[#DFBE7B]/50 transition-colors"
+                  className="bg-[#0D0204]/90 border border-[#DFBE7B]/20 rounded-xl p-3 grid grid-cols-[1fr_auto] sm:grid-cols-[5rem_minmax(0,1fr)_auto] items-start sm:items-center gap-3 hover:border-[#DFBE7B]/50 transition-colors"
                 >
                   {/* Time Badge */}
                   <div className="w-20 shrink-0 font-['Cinzel',serif] text-sm font-bold text-[#E8CCA0] bg-[#1F070C] p-2 rounded border border-[#DFBE7B]/30 text-center">
@@ -384,8 +388,13 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                     {slotBlock && <span className="block text-[9px] text-red-300 font-sans">No new table bookings</span>}
                   </div>
 
+                  <div aria-label={`${covers.running.get(time) ?? 0} guests booked by ${time}`} className="col-start-2 row-start-1 sm:col-start-3 justify-self-end min-w-[4.25rem] border-l border-[#DFBE7B]/40 pl-2 text-right">
+                    <strong className="block font-mono text-base tabular-nums text-[#FFEAA7]">{covers.running.get(time) ?? 0}</strong>
+                    <span className="block text-[10px] text-[#DFBE7B]">booked by {time}</span>
+                  </div>
+
                   {/* Bookings in slot */}
-                  <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
                     {slotBookings.length === 0 ? (
                       <div className="text-[11px] text-[#DFBE7B]/40 font-sans italic py-1">
                         No reservations at {time}
