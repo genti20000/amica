@@ -331,8 +331,8 @@ export async function addBlockedDate(data:{blocked_date:string;is_full_day:boole
     const scope = data.scope ?? (data.is_full_day ? 'all' : 'main');
     if (!['all','main','karaoke'].includes(scope)) throw new BookingValidationError('Invalid closure area.');
     const block={scope,is_full_day:data.is_full_day?1:0,start_time:data.start_time,end_time:data.end_time};
-    const existing=await client.query('SELECT seating_area,time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND status=ANY($2::text[])',[data.blocked_date,occupyingStatuses]);
-    if(existing.rows.some(row=>row.seating_area==='Karaoke Room' ? karaokeWindowClashes(block,row.time_slot,row.duration_minutes??120) : tableBlockClashes(block,row.time_slot,row.duration_minutes??120))) throw new BookingValidationError('This closure overlaps an active reservation. Resolve the booking before blocking the room.');
+    const existing=await client.query('SELECT seating_area,time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND status=$2',[data.blocked_date,'Pending Payment']);
+    if(existing.rows.some(row=>row.seating_area==='Karaoke Room' ? karaokeWindowClashes(block,row.time_slot,row.duration_minutes??120) : tableBlockClashes(block,row.time_slot,row.duration_minutes??120))) throw new BookingValidationError('A checkout is in progress for this area. Wait for it to finish, then try saving the block again.');
     const values=[data.blocked_date,data.is_full_day?1:0,data.is_full_day?null:data.start_time,data.is_full_day?null:data.end_time,data.reason,data.notes||null,new Date().toISOString(),scope];
     const r=await client.query('INSERT INTO blocked_dates (blocked_date,is_full_day,start_time,end_time,reason,notes,created_at,scope) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',values);
     await logAudit('SYSTEM_SETTINGS','BLOCKED_DATE_ADDED',data.actor||'ADMIN_PORTAL',data.blocked_date+' '+scope+(data.is_full_day?' full day':` ${data.start_time}–${data.end_time}`),client);

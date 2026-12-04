@@ -22,3 +22,18 @@ export const tableBlockClashes = (block,slot,durationMinutes=120) => appliesToRe
 export const karaokeBlockClashes = (block,slot,durationMinutes=120) => appliesToKaraoke(block) && blockClashes(block,slot,durationMinutes);
 export const findTableBlock = (blocks,date,slot,durationMinutes=120) =>
   blocks.find(b => b.blocked_date===date && tableBlockClashes(b,slot,durationMinutes));
+
+// Venue dates are independent of the staff device's time zone. Before 03:00,
+// the previous evening's service can still be closed to new bookings.
+export const londonBookingBlockDates = (now = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = type => parts.find(p => p.type === type).value;
+  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  const currentServiceDate = Number(part('hour')) < 3
+    ? new Date(Date.parse(today + 'T12:00:00Z') - 86400000).toISOString().slice(0,10)
+    : today;
+  return { today, currentServiceDate };
+};

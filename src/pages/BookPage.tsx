@@ -1,7 +1,7 @@
 import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
-import { appliesToKaraoke, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
+import { appliesToKaraoke, appliesToRestaurant, karaokeBlockClashes, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
 import React, { useState, useMemo, useEffect } from 'react';
 import { PageId, BookingFormData, BookingConfirmation } from '../types';
 import {
@@ -162,13 +162,11 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
   // A partial dining closure does not disable the service date.
   const mainSlotBlock = (date: string, slot: string) => findTableBlock(blockedDates,date,slot,120);
-  const relevantBlocks = useMemo(() => isKaraokeBooking ? blockedDates.filter(appliesToKaraoke) : blockedDates, [blockedDates,isKaraokeBooking]);
+  const relevantBlocks = useMemo(() => blockedDates.filter(isKaraokeBooking ? appliesToKaraoke : appliesToRestaurant), [blockedDates,isKaraokeBooking]);
   const selectedDateBlock = useMemo(() => {
     if (!isKaraokeBooking) return findTableBlock(relevantBlocks,formData.date,formData.timeSlot,120);
-    // Preserve the existing legacy karaoke closure behaviour; ignore dining-only windows.
-    const block = relevantBlocks.find(b => b.blocked_date === formData.date);
-    return block && (isFullDay(block) || (block.start_time && block.end_time && formData.timeSlot >= block.start_time && formData.timeSlot <= block.end_time)) ? block : undefined;
-  }, [relevantBlocks,formData.date,formData.timeSlot,isKaraokeBooking]);
+    return relevantBlocks.find(b => b.blocked_date === formData.date && karaokeBlockClashes(b,formData.timeSlot,(formData.durationHours??2)*60));
+  }, [relevantBlocks,formData.date,formData.timeSlot,formData.durationHours,isKaraokeBooking]);
   const isSelectedDateBlocked = Boolean(selectedDateBlock);
 
   // Clean time slots - opening hours Wednesday to Saturday from 17:00 to 03:00
@@ -478,7 +476,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   const isSelected = cell.dateStr === formData.date;
                   const isPast = cell.dateStr < todayStr;
                   const isClosedSchedule = !isTableServiceDate(cell.dateStr, isKaraokeBooking ? [] : specialOpenings);
-                  const isBlocked = relevantBlocks.some((b) => b.blocked_date === cell.dateStr && (isKaraokeBooking || isFullDay(b)));
+                  const isBlocked = relevantBlocks.some((b) => b.blocked_date === cell.dateStr && isFullDay(b));
 
                   return (
                     <button
