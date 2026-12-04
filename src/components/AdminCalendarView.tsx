@@ -202,6 +202,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
           <p className="text-xs text-[#DFBE7B]/80 font-sans mt-0.5">
             Live bookings, closures and special openings
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs"><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-violet-400"/>Karaoke room</span><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm border border-zinc-400 bg-zinc-700"/>Restaurant</span></div>
         </div>
 
         {/* View Switcher Buttons & Navigation */}
@@ -394,7 +395,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                         <div
                           key={b.bookingId}
                           onClick={() => onSelectBooking(b)}
-                          className="bg-[#200A0E] hover:bg-[#2A080F] border border-[#DFBE7B]/40 hover:border-[#DFBE7B] rounded-lg p-2.5 transition-all cursor-pointer shadow-md space-y-1"
+                          className={`rounded-lg p-2.5 transition-all cursor-pointer shadow-md space-y-1 border ${b.formData.seatingArea==='Karaoke Room'?'bg-violet-950/60 hover:bg-violet-900/70 border-violet-500/50 border-l-4 border-l-violet-400':'bg-[#200A0E] hover:bg-[#2A080F] border-[#DFBE7B]/40 hover:border-[#DFBE7B]'}`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-xs text-[#FDFBF7] truncate">{b.formData.name}</span>
@@ -404,7 +405,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                           </div>
 
                           <div className="flex items-center justify-between text-[10px] text-[#DFBE7B]/80">
-                            <span className="truncate max-w-[130px]">{b.formData.specialOccasion || 'Casual Dining'}</span>
+                            <span className="truncate max-w-[130px]">{b.formData.seatingArea==='Karaoke Room'?'Karaoke room':b.formData.specialOccasion || 'Casual Dining'}</span>
                             <span className="text-emerald-400 font-semibold">{b.status || 'Confirmed'}</span>
                           </div>
 
@@ -492,7 +493,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                       <div
                         key={b.bookingId}
                         onClick={() => onSelectBooking(b)}
-                        className="bg-[#200A0E] hover:bg-[#2A080F] border border-[#DFBE7B]/30 hover:border-[#DFBE7B] rounded-lg p-2 transition-all cursor-pointer shadow space-y-1 group"
+                        className={`rounded-lg p-2 transition-all cursor-pointer shadow space-y-1 group border ${b.formData.seatingArea==='Karaoke Room'?'bg-violet-950/60 hover:bg-violet-900/70 border-violet-500/50 border-l-4 border-l-violet-400':'bg-[#200A0E] hover:bg-[#2A080F] border-[#DFBE7B]/30 hover:border-[#DFBE7B]'}`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-[11px] text-[#FDFBF7] truncate group-hover:text-[#FFEAA7]">
@@ -504,7 +505,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                         </div>
 
                         <div className="flex items-center justify-between text-[9px] text-[#DFBE7B]/80 font-sans">
-                          <span>{b.formData.guests} Guests</span>
+                          <span>{b.formData.seatingArea==='Karaoke Room'?'Karaoke · ':''}{b.formData.guests} Guests</span>
                           <span className="text-emerald-400">{b.status || 'Confirmed'}</span>
                         </div>
                       </div>
@@ -563,6 +564,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
 
               const block = blockedDates.find((b) => b.blocked_date === cell.dateStr);
               const cellBookings = bookings.filter((b) => b.formData.date === cell.dateStr);
+              const karaokeCount=cellBookings.filter(b=>b.formData.seatingArea==='Karaoke Room').length;
               const cellCovers = cellBookings.reduce((acc, b) => acc + (b.formData.guests || 0), 0);
 
               return (
@@ -602,6 +604,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                         {isFullDay(block) ? 'Full evening closed' : 'Timed closures'}
                       </div>
                     ) : null}
+                    {karaokeCount>0&&<div className="rounded border border-violet-500/50 bg-violet-950/60 px-1 py-0.5 text-[9px] font-bold text-violet-200">{karaokeCount} Karaoke</div>}
                     {cellBookings.length > 0 ? (
                       <div className="bg-emerald-950/90 border border-emerald-500/50 rounded px-1 py-0.5 text-[9px] text-emerald-300 font-bold flex items-center justify-between">
                         <span>{cellBookings.length} Res</span>
