@@ -7,6 +7,8 @@ import { fileURLToPath } from 'url';
 import {
   karaokeSlots,
   createPlanBHold,
+  getPlanBControl,
+  setPlanBControl,
   bindPlanBCheckout,
   settlePlanBHold,
   BookingValidationError,
@@ -66,6 +68,8 @@ async function configureServer() {
     if(!body||typeof body!=='object'||Array.isArray(body))return res.status(400).json({error:'Invalid request.'});
     try{
       switch(req.params.operation){
+        case 'status':
+          return res.json(await getPlanBControl());
         case 'hold':
           if(process.env.PLAN_B_ENABLED!=='true')return res.status(503).json({error:'Integration disabled.'});
           return res.json(await createPlanBHold(body));
@@ -815,6 +819,15 @@ async function configureServer() {
     if(serviceWeekday(date)===null || date<today || !validOpeningTime(time)) return res.status(400).json({success:false,error:'Choose a valid future service date and half-hour opening time.'});
     try { await setTableOpeningTime(date,time); res.json({success:true,openingTimes:await getTableOpeningTimes()}); }
     catch(error){ res.status(error instanceof BookingValidationError?409:503).json({success:false,error:error instanceof BookingValidationError?error.message:'Could not save opening hours. Please try again.'}); }
+  });
+
+  // Dedicated staff switch uses existing authenticated admin middleware and is saved immediately.
+  app.get('/api/admin/plan-b',async(_req,res)=>{
+    try{return res.json({success:true,...await getPlanBControl()});}catch{return res.status(503).json({success:false,error:'PLAN B status unavailable.'});}
+  });
+  app.put('/api/admin/plan-b',async(req,res)=>{
+    if(typeof req.body?.enabled!=='boolean')return res.status(400).json({success:false,error:'Invalid switch value.'});
+    try{return res.json({success:true,...await setPlanBControl(req.body.enabled)});}catch(error){return res.status(error instanceof BookingValidationError?409:503).json({success:false,error:error instanceof BookingValidationError?error.message:'Could not save PLAN B switch.'});}
   });
 
   // Get venue / system settings
