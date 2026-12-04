@@ -6,6 +6,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   karaokeSlots,
+  createPlanBHold,
+  bindPlanBCheckout,
+  settlePlanBHold,
   BookingValidationError,
   getAllReservations,
   getReservationById,
@@ -49,6 +52,41 @@ async function configureServer() {
   app.use(express.json({ limit: '32kb', verify: (req, _res, buffer) => {
     if (req.url?.startsWith('/api/stripe/webhook')) (req as any).rawBody = Buffer.from(buffer);
   }}));
+  // Internal PLAN B API: separate server-to-server credential, never a browser API.
+  // New holds and checkout binding are disabled unless explicitly enabled.
+  app.post('/api/internal/plan-b/:operation',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    const secret=process.env.PLAN_B_SHARED_SECRET;
+    if(!secret||secret.length<32)return res.status(503).json({error:'Integration unavailable.'});
+    const supplied=req.headers.authorization||'';
+    const expected=Buffer.from('Bearer '+secret);
+    const actual=Buffer.from(supplied);
+    if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(401).json({error:'Unauthorized.'});
+    const body=req.body;
+    if(!body||typeof body!=='object'||Array.isArray(body))return res.status(400).json({error:'Invalid request.'});
+    try{
+      switch(req.params.operation){
+        case 'hold':
+          if(process.env.PLAN_B_ENABLED!=='true')return res.status(503).json({error:'Integration disabled.'});
+          return res.json(await createPlanBHold(body));
+        case 'bind':
+          if(process.env.PLAN_B_ENABLED!=='true')return res.status(503).json({error:'Integration disabled.'});
+          if(typeof body.bookingId!=='string'||typeof body.paymentRef!=='string')return res.status(400).json({error:'Invalid checkout.'});
+          return res.json(await bindPlanBCheckout(body.bookingId,body.paymentRef,body.checkoutExpiresAt));
+        case 'settle': {
+          // Only LKC may report verified Stripe events. Keep settlement available after disabling new holds.
+          const event=body.event;
+          if(typeof body.bookingId!=='string'||!event||typeof event!=='object'||Array.isArray(event)||!['paid','release','expire'].includes(event.type))return res.status(400).json({error:'Invalid settlement.'});
+          if(event.type==='paid'&&(typeof event.paymentRef!=='string'||!Number.isSafeInteger(event.amount)||event.currency!=='gbp'))return res.status(400).json({error:'Invalid payment.'});
+          if(event.type==='release'&&event.checkoutTerminal!==true)return res.status(400).json({error:'Checkout terminal state not verified.'});
+          return res.json(await settlePlanBHold(body.bookingId,event));
+        }
+        default:return res.status(404).json({error:'Unknown operation.'});
+      }
+    }catch(error){
+      return res.status(error instanceof BookingValidationError?409:503).json({error:error instanceof BookingValidationError?error.message:'Integration unavailable.'});
+    }
+  });
   app.post('/api/admin/logout', (req, res) => { res.clearCookie('amica_admin', {path:'/api'}); res.json({success:true}); });
 
   // Admin authorization is enforced on the server, independent of the preview lock.
