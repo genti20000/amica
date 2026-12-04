@@ -89,8 +89,28 @@ export async function getReservationById(bookingId: string): Promise<{ reservati
 const PLAN_B_PREFIX='LKC-PLANB-';
 const PLAN_B_TTL_MS=40*60*1000;
 const isPlanB=(id:string)=>id.startsWith(PLAN_B_PREFIX);
+const PLAN_B_SETTING='plan_b_accept_new';
+const planBConfigured=()=>process.env.PLAN_B_ENABLED==='true' && (process.env.PLAN_B_SHARED_SECRET?.length??0)>=32;
 function requirePlanB() {
-  if (process.env.PLAN_B_ENABLED !== 'true') throw new BookingValidationError('PLAN B is disabled.');
+  if (!planBConfigured()) throw new BookingValidationError('PLAN B integration is not configured.');
+}
+export async function getPlanBControl(client:pg.Pool|pg.PoolClient=db) {
+  const row=await client.query('SELECT value FROM venue_settings WHERE key=$1',[PLAN_B_SETTING]);
+  const enabled=row.rows[0]?.value==='true';
+  return {configured:planBConfigured(),enabled,accepting:planBConfigured()&&enabled};
+}
+async function requirePlanBAccepting(client:pg.PoolClient) {
+  if(!(await getPlanBControl(client)).accepting) throw new BookingValidationError('PLAN B is closed to new bookings.');
+}
+export async function setPlanBControl(enabled:boolean) {
+  if(typeof enabled!=='boolean') throw new BookingValidationError('Invalid PLAN B setting.');
+  if(enabled) requirePlanB();
+  return transaction(async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(230017)');
+    await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',[PLAN_B_SETTING,String(enabled),new Date().toISOString()]);
+    await logAudit('SYSTEM_SETTINGS','PLAN_B_SWITCH_CHANGED','AMICA_ADMIN',enabled?'New PLAN B holds enabled.':'New PLAN B holds disabled.',client);
+    return getPlanBControl(client);
+  });
 }
 function planBExpiry(row:ReservationRow) {
   return new Date(row.created_at).getTime()+PLAN_B_TTL_MS;
@@ -160,6 +180,7 @@ export async function createReservation(data: { booking_id?: string; guest_name:
         if(prior.status!=='Pending Payment'||prior.payment_status!=='pending') throw new BookingValidationError('Booking reference is no longer available.');
         return prior;
       }
+      await requirePlanBAccepting(client);
       if(serviceInstant(data.reservation_date,data.time_slot)<=Date.now()+PLAN_B_TTL_MS) throw new BookingValidationError('Not enough time for checkout before the session.');
     }
     if (!(await acceptsServiceDate(client, data.reservation_date, data.seating_area === 'Karaoke Room'))) {
@@ -394,7 +415,8 @@ export async function setTableOpeningTime(date:string,time:string) {
     await logAudit('SYSTEM_SETTINGS','TABLE_OPENING_TIME_UPDATED','ADMIN_PORTAL',date+' '+time,client);
   });
 }
-export async function getVenueSettings(): Promise<Record<string,string>> { return Object.fromEntries((await db.query('SELECT key,value FROM venue_settings WHERE NOT starts_with(key,$1) AND NOT starts_with(key,$2)', [specialOpeningPrefix,openingTimePrefix])).rows.map(r=>[r.key,r.value])); }
+export async function getVenueSettings(): Promise<Record<string,string>> { return Object.fromEntries((await db.query('SELECT key,value FROM venue_settings WHERE NOT starts_with(key,$1) AND NOT starts_with(key,$2) AND key<>$3', [specialOpeningPrefix,openingTimePrefix,PLAN_B_SETTING])).rows.map(r=>[r.key,r.value])); }
 export async function updateVenueSettingsBatch(settings: Record<string,string>, actor='ADMIN_PORTAL') {
+  if(Object.prototype.hasOwnProperty.call(settings,PLAN_B_SETTING)) throw new BookingValidationError('Use the dedicated PLAN B control.');
   await transaction(async client=>{for(const [key,value] of Object.entries(settings))await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',[key,String(value),new Date().toISOString()]);await logAudit('SYSTEM_SETTINGS','SETTINGS_UPDATED',actor,Object.keys(settings).join(', '),client);});return getVenueSettings();
 }
