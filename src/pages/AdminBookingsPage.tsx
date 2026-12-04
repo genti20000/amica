@@ -92,6 +92,20 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [planB,setPlanB]=useState<{configured:boolean;enabled:boolean;accepting:boolean}|null>(null);
+  const [planBBusy,setPlanBBusy]=useState(false);
+  const [planBError,setPlanBError]=useState('');
+  async function loadPlanBControl(enabled?:boolean) {
+    setPlanBBusy(true);setPlanBError('');
+    try {
+      const response=await fetch('/api/admin/plan-b',enabled===undefined?{cache:'no-store'}:{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});
+      const data=await response.json();
+      if(!response.ok||data.success!==true)throw new Error(data.error||'PLAN B status unavailable.');
+      setPlanB({configured:data.configured===true,enabled:data.enabled===true,accepting:data.accepting===true});
+    } catch(error) {setPlanB(null);setPlanBError(error instanceof Error?error.message:'PLAN B status unavailable.');}
+    finally{setPlanBBusy(false);}
+  }
+  useEffect(()=>{if(activeAdminTab==='settings')void loadPlanBControl();},[activeAdminTab]);
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -1071,6 +1085,19 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
          ========================================================================= */}
       {activeAdminTab === 'settings' && (
         <div className="max-w-4xl mx-auto space-y-6">
+          <section className="bg-[#140306] border border-[#DFBE7B]/30 rounded-xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold text-[#FDFBF7]">PLAN B · LKC overflow bookings</h3>
+              <span role="status" className="text-xs text-[#DFBE7B]">{planBBusy?'Checking…':!planB?'Status unavailable':!planB.configured?'Not configured':planB.accepting?'OPEN':'CLOSED'}</span>
+            </div>
+            <p className="text-xs text-[#DFBE7B]/80">Turn new LKC overflow bookings on or off immediately. Existing holds and confirmed bookings remain intact. Use the closure calendar to block individual dates and times.</p>
+            {planBError&&<p role="alert" className="text-xs text-red-300">{planBError}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={planBBusy||!planB?.configured||planB.accepting} onClick={()=>{if(window.confirm('Open PLAN B for new LKC bookings?'))void loadPlanBControl(true);}} className="px-4 py-2 rounded border border-emerald-500/50 text-emerald-300 disabled:opacity-40">Open PLAN B</button>
+              <button type="button" disabled={planBBusy||!planB||!planB.enabled} onClick={()=>void loadPlanBControl(false)} className="px-4 py-2 rounded border border-red-500/50 text-red-300 disabled:opacity-40">Close PLAN B</button>
+              <button type="button" disabled={planBBusy} onClick={()=>void loadPlanBControl()} className="px-4 py-2 rounded border border-[#DFBE7B]/40 text-[#DFBE7B] disabled:opacity-40">Refresh status</button>
+            </div>
+          </section>
           <form onSubmit={handleSaveSettings} className="bg-gradient-to-b from-[#180307] to-[#100204] border border-[#DFBE7B]/30 rounded-xl p-6 sm:p-8 space-y-6 shadow-2xl">
             <div className="border-b border-[#DFBE7B]/20 pb-4">
               <div className="flex items-center gap-2">
