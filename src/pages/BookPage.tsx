@@ -1,3 +1,4 @@
+import { directKaraokeLastEnd, directKaraokeRates } from '../lib/directKaraokePricing';
 import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
@@ -27,7 +28,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 
-const maxKaraokeDurationHours = (date: string, timeSlot: string) => Math.floor((serviceInstant(date, '03:00') - serviceInstant(date, timeSlot)) / 3600000);
+const maxKaraokeDurationHours = (date: string, timeSlot: string) => Math.floor((serviceInstant(date, directKaraokeLastEnd) - serviceInstant(date, timeSlot)) / 3600000);
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
 
 interface BookPageProps {
@@ -81,7 +82,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const roomUnavailable=isKaraokeBooking&&(!available?.includes(formData.timeSlot)||!room?.online);
   // Custom Pop-Up Date Picker State
   const maxDurationHours = useMemo(() => maxKaraokeDurationHours(formData.date, formData.timeSlot), [formData.date, formData.timeSlot]);
-  const karaokeTotalPence = formData.guests * 1500 + Math.max(0, (formData.durationHours ?? 2) - 2) * 9000;
+  const karaokeRatePence = directKaraokeRates[formData.durationHours===1 ? 1 : 2];
+  const karaokeTotalPence = formData.guests * karaokeRatePence;
 
   useEffect(() => {
     if (isKaraokeBooking && (formData.durationHours ?? 2) > maxDurationHours) {
@@ -310,7 +312,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         <p className="text-xs text-[#DFBE7B]/85 font-sans">
           Usually Wednesday – Saturday · 5:00 PM – 3:00 AM
         </p>
-        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 2-hour minimum</p>}
+        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 1 or 2 hours</p>}
         {isKaraokeBooking && <a href="/?book=true" className="inline-flex min-h-10 items-center text-xs text-[#DFBE7B] underline underline-offset-4 hover:text-[#FFEAA7]">Looking for a table? Book here</a>}
 
         {savedPairingsCount > 0 && (
@@ -616,10 +618,10 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="karaoke-duration" className="text-xs font-sans text-[#DFBE7B] uppercase tracking-wider font-semibold">Session length</label>
               <select id="karaoke-duration" value={formData.durationHours ?? 2} onChange={(e) => setFormData({ ...formData, durationHours: Number(e.target.value) })} className="min-h-11 rounded-lg border border-[#DFBE7B]/40 bg-[#0D0204] px-3 text-sm text-[#FDFBF7] font-sans">
-                {Array.from({ length: Math.max(1, maxDurationHours - 1) }, (_, i) => i + 2).map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
+                {([1,2] as const).filter(hours=>hours<=maxDurationHours).map(hours => <option key={hours} value={hours}>{hours} {hours===1?'hour':'hours'} · £{directKaraokeRates[hours]/100} pp</option>)}
               </select>
             </div>
-            <p className="text-xs font-sans text-[#FDFBF7]/75">8-guest minimum · 2-hour minimum · £15 per guest for the first 2 hours · £90 per extra hour.</p>
+            <p className="text-xs font-sans text-[#FDFBF7]/75">8-guest minimum · £15 per person for 1 hour · £23 per person for 2 hours.</p>
             <p className="text-xs font-sans text-[#FFEAA7]">Pay the full booking total securely with Stripe to confirm the room.</p>
           </div>
         )}
@@ -736,10 +738,10 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   </span>
                   <p className="text-[#FDFBF7]/90 text-[11px]">
                     {formData.date} · {formData.timeSlot} · {formData.guests} {formData.guests === 1 ? 'Guest' : 'Guests'}
-                    {isKaraokeBooking && <> · {formData.durationHours ?? 2} hours</>}
+                    {isKaraokeBooking && <> · {formData.durationHours ?? 2} {formData.durationHours===1?'hour':'hours'}</>}
                   </p>
                   {isKaraokeBooking && <>
-                    <p className="mt-1 text-[11px] text-[#DFBE7B]/85">First 2 hours: {formData.guests} × £15{(formData.durationHours ?? 2) > 2 ? ` · Extra hours: ${(formData.durationHours ?? 2) - 2} × £90` : ''}</p>
+                    <p className="mt-1 text-[11px] text-[#DFBE7B]/85">{formData.guests} × £{karaokeRatePence/100}</p>
                     <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">Total to pay: {formatPounds(karaokeTotalPence)}</p>
                   </>}
                 </>

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isolatedStripeTestDatabase } from './amicaStripe.js';
 import { decideHold, planBSumUpPaymentRef } from './planBHoldPolicy.mjs';
 import pg from 'pg';
 import { supabaseCa } from './supabaseCa.js';
@@ -10,7 +11,7 @@ import { fitsBookingCapacity, fitsKaraokeCapacity, occupyingStatuses } from '../
 export class BookingValidationError extends Error { name = 'BookingValidationError'; }
 
 // Vercel Marketplace provides the Supabase transaction-pooler URL server-side.
-const connectionString = process.env.POSTGRES_URL;
+const connectionString = isolatedStripeTestDatabase() ?? process.env.POSTGRES_URL;
 const dbUrl = connectionString ? new URL(connectionString) : null;
 if (dbUrl) { dbUrl.searchParams.delete('sslmode'); dbUrl.searchParams.delete('pgbouncer'); }
 export const db = new pg.Pool({ connectionString: dbUrl?.toString(), ssl: { ca: supabaseCa, rejectUnauthorized: true }, max: 2, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 });
@@ -95,6 +96,12 @@ function requirePlanB() {
 function planBExpiry(row:ReservationRow) {
   return new Date(row.created_at).getTime()+PLAN_B_TTL_MS;
 }
+async function expireUnboundAmicaStripeHolds(client:pg.PoolClient) {
+  await client.query(`UPDATE reservations SET status='Cancelled',payment_status='expired',updated_at=now()
+    WHERE booking_id LIKE 'AMICA-STRIPE-%' AND seating_area='Karaoke Room'
+      AND status='Pending Payment' AND payment_status='pending' AND payment_session_id IS NULL
+      AND created_at::timestamptz <= clock_timestamp()-interval '10 minutes'`);
+}
 async function expirePlanBHolds(client:pg.PoolClient) {
   // Only called while the shared booking advisory lock is held. Never expire native AMICA checkout.
   const rows=await client.query("UPDATE reservations SET status='Cancelled',payment_status='expired',updated_at=now() WHERE booking_id LIKE 'LKC-PLANB-%' AND status='Pending Payment' AND payment_status='pending' AND created_at::timestamptz <= clock_timestamp()-interval '12 minutes' RETURNING booking_id");
@@ -153,6 +160,7 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     // Serialize booking creation with blackout changes to avoid a check/write race.
     await client.query('SELECT pg_advisory_xact_lock(230017)');
     if (process.env.PLAN_B_ENABLED==='true') await expirePlanBHolds(client);
+    if (data.seating_area==='Karaoke Room') await expireUnboundAmicaStripeHolds(client);
     if (internalPlanB) {
       const prior=(await client.query('SELECT * FROM reservations WHERE booking_id=$1 FOR UPDATE',[data.booking_id])).rows[0] as ReservationRow|undefined;
       if(prior){
@@ -179,7 +187,8 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     if (!data.bypassCutoff && serviceInstant(data.reservation_date,data.time_slot)<Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000) throw new BookingValidationError('Please choose a later reservation time. The booking cutoff has passed.');
     if(data.seating_area!=='Karaoke Room' && (data.guests < Number(settings.min_pax||1) || data.guests > Number(settings.max_pax||20))) throw new BookingValidationError('Please choose a supported party size.');
     const durationMinutes = data.duration_minutes ?? 120;
-    if (!Number.isInteger(durationMinutes) || durationMinutes < (internalPlanB && data.seating_area==='Karaoke Room' ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError('Reservation duration must be at least two hours.');
+    const directStripe = !internalPlanB && data.seating_area==='Karaoke Room' && data.actor==='GUEST_KARAOKE_CHECKOUT' && data.booking_id?.startsWith('AMICA-STRIPE-');
+    if (directStripe ? durationMinutes!==60 && durationMinutes!==120 : !Number.isInteger(durationMinutes) || durationMinutes < (internalPlanB && data.seating_area==='Karaoke Room' ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError(directStripe?'Choose a one- or two-hour karaoke session.':'Reservation duration must be at least two hours.');
     await assertCapacity(client, { ...data, duration_minutes: durationMinutes });
     const status=data.statusOverride || (settings.auto_confirm==='false'?'Pending':'Confirmed');
     const paymentStatus=data.paymentStatus || 'unpaid';
@@ -240,7 +249,7 @@ export async function settlePlanBHold(id:string,event:{type:'paid'|'release'|'ex
 export async function attachKaraokePaymentSession(bookingId: string, sessionId: string): Promise<void> {
   if(isPlanB(bookingId)) throw new BookingValidationError('Use the PLAN B checkout binding.');
   await ensureReservationPricingColumns();
-  const result = await db.query("UPDATE reservations SET payment_session_id=$1, updated_at=$2 WHERE booking_id=$3 AND status='Pending Payment' AND payment_status='pending' RETURNING booking_id", [sessionId,new Date().toISOString(),bookingId]);
+  const result = await db.query("UPDATE reservations SET payment_session_id=$1, updated_at=$2 WHERE booking_id=$3 AND seating_area='Karaoke Room' AND payment_session_id IS NULL AND created_at::timestamptz>now()-interval '10 minutes' AND status='Pending Payment' AND payment_status='pending' RETURNING booking_id", [sessionId,new Date().toISOString(),bookingId]);
   if (!result.rows.length) throw new Error('The pending karaoke reservation could not be linked to checkout.');
 }
 export async function getReservationByPaymentSession(sessionId: string): Promise<ReservationRow | null> {
@@ -255,6 +264,7 @@ export async function changeKaraokePaymentState(sessionId: string, state: 'paid'
     if(!current) return {reservation:null,changed:false};
     if(current.payment_status!=='pending' || current.status!=='Pending Payment') return {reservation:current,changed:false};
     const paid=state==='paid';
+    if(paid) await assertCapacity(client,current,current.booking_id);
     const status=paid?'Confirmed':'Cancelled';
     const result=await client.query('UPDATE reservations SET status=$1,payment_status=$2,updated_at=$3 WHERE booking_id=$4 RETURNING *',[status,state,new Date().toISOString(),current.booking_id]);
     await logAudit(current.booking_id,paid?'KARAOKE_PAYMENT_CONFIRMED':'KARAOKE_PAYMENT_'+state.toUpperCase(),'STRIPE_WEBHOOK',paid?'Stripe payment completed.':'Stripe checkout did not complete.',client);
