@@ -69,7 +69,7 @@ async function configureServer() {
         case 'availability': {
           if(process.env.PLAN_B_ENABLED!=='true')return res.status(503).json({error:'Integration disabled.'});
           const {date,hours,guests}=body;
-          if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<2||hours>10||!Number.isInteger(guests)||guests<8||guests>15)return res.status(400).json({error:'Invalid availability request.'});
+          if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<1||hours>10||!Number.isInteger(guests)||guests<8||guests>15)return res.status(400).json({error:'Invalid availability request.'});
           const slots=(await karaokeSlots(date,hours)).filter(slot=>serviceInstant(date,slot)>Date.now()+PLAN_B_TTL_MS);
           return res.json({date,slots});
         }
