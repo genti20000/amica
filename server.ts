@@ -16,6 +16,8 @@ import {
   getReservationById,
   getReservationByPaymentSession,
   changeKaraokePaymentState,
+  attachKaraokePaymentSession,
+  failKaraokeCheckout,
   createReservation,
   updateReservationStatus,
   deleteReservation,
@@ -36,6 +38,7 @@ import {
 import { isSpecialOpeningDate, serviceWeekday } from './src/lib/specialOpening.js';
 import { openingTimePrefix, validOpeningTime, tableStartSlots } from './src/lib/tableOpeningTimes.js';
 import { serviceInstant } from './src/lib/serviceTime.js';
+import { KARAOKE_CHECKOUT_WINDOW_MINUTES, isKaraokeEnquiryStart } from './src/lib/karaokeCheckout.js';
 import {
   sendReservationEmail,
   generateConfirmationEmailHtml,
@@ -45,6 +48,16 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function karaokeStripeKey(): string | undefined {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  const webhook = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  if (key && /^(sk|rk)_live_/.test(key) && webhook?.startsWith('whsec_')) return key;
+}
+
+function hasKaraokeCheckoutTime(date: string, slot: string): boolean {
+  return serviceInstant(date, slot) >= Date.now() + KARAOKE_CHECKOUT_WINDOW_MINUTES * 60_000;
+}
 
 export const app = express();
 async function configureServer() {
@@ -359,7 +372,16 @@ async function configureServer() {
     res.set('Cache-Control','no-store');
     const date=String(req.query.date||''),hours=Number(req.query.hours??2);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<2||hours>10)return res.status(400).json({error:'Invalid date or session length.'});
-    try{return res.json({room:'amica-frith-karaoke',date,hours,checkoutEnabled:false,slots:await karaokeSlots(date,hours,req.path==='/api/admin/karaoke/availability')});}catch{return res.status(503).json({error:'Room availability unavailable.'});}
+    try {
+      const checkoutEnabled = Boolean(karaokeStripeKey());
+      const slots = await karaokeSlots(date, hours, req.path === '/api/admin/karaoke/availability');
+      const checkoutSlots = checkoutEnabled
+        ? slots.filter(slot => !isKaraokeEnquiryStart(slot) && hasKaraokeCheckoutTime(date, slot))
+        : [];
+      return res.json({ room: 'amica-frith-karaoke', date, hours, checkoutEnabled, slots, checkoutSlots });
+    } catch {
+      return res.status(503).json({ error: 'Room availability unavailable.' });
+    }
   });
   app.get('/api/bookings/payment-status', async (req,res) => {
     const sessionId=typeof req.query.session_id==='string'?req.query.session_id:'';
@@ -410,9 +432,75 @@ async function configureServer() {
     }
   });
 
-  // External LKC records are independent of public AMICA checkout.
-  app.post('/api/bookings/karaoke/checkout', (_req,res) =>
-    res.status(503).json({success:false,error:'Public online karaoke payment is not available on AMICA.'}));
+  app.post('/api/bookings/karaoke/checkout', async (req, res) => {
+    const formData = req.body?.formData;
+    if (typeof formData?.timeSlot === 'string' && /^(?:2[0-3]|0[0-4]):(?:00|30)$/.test(formData.timeSlot) && isKaraokeEnquiryStart(formData.timeSlot)) {
+      return res.status(400).json({ success: false, error: 'For starts after 11pm, enquire with AMICA on WhatsApp or by email.' });
+    }
+    const secret = karaokeStripeKey();
+    if (!secret) return res.status(503).json({ success:false, error:'Secure online payment is not configured yet. Please contact AMICA SOHO to book.' });
+    let bookingId = '';
+    try {
+      if (!formData || typeof formData.name !== 'string' || !formData.name.trim() || typeof formData.phone !== 'string' || !formData.phone.trim())
+        return res.status(400).json({success:false,error:'Enter the lead guest name and mobile number.'});
+      const guests=Number(formData.guests),durationHours=Number(formData.durationHours ?? 2);
+      if(!Number.isInteger(guests)||guests<8||guests>15) return res.status(400).json({success:false,error:'The karaoke room has an 8-guest minimum and a 15-guest maximum.'});
+      if(!Number.isInteger(durationHours)||durationHours<2||durationHours>10) return res.status(400).json({success:false,error:'Choose a session of at least two whole hours.'});
+      const validSlots=['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00'];
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(formData.date||'')||!validSlots.includes(formData.timeSlot)||
+        (formData.email && (typeof formData.email!=='string'||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)||formData.email.length>128))||
+        formData.name.trim().length>100||formData.phone.trim().length>30||
+        (formData.dietaryNotes && (typeof formData.dietaryNotes!=='string'||formData.dietaryNotes.length>2000)))
+        return res.status(400).json({success:false,error:'Check the date, time and contact details.'});
+      const date=new Date(formData.date+'T12:00:00Z');
+      const todayLondon=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
+      if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==formData.date||formData.date<todayLondon||![3,4,5,6].includes(date.getUTCDay()))
+        return res.status(400).json({success:false,error:'Choose a Wednesday to Saturday service date from today onwards.'});
+      if(serviceInstant(formData.date,formData.timeSlot)+durationHours*3600000>serviceInstant(formData.date,'03:00'))
+        return res.status(400).json({success:false,error:'This session would run past 3:00 AM. Choose an earlier time or shorter session.'});
+      if (!hasKaraokeCheckoutTime(formData.date, formData.timeSlot)) {
+        return res.status(400).json({ success: false, error: 'There is not enough time to complete payment before the session. Choose another start or enquire with AMICA.' });
+      }
+
+      bookingId='AMICA-'+randomUUID();
+      const totalPricePence=guests*1500+(durationHours-2)*9000;
+      const created=await createReservation({booking_id:bookingId,guest_name:formData.name,email:formData.email||'',phone:formData.phone,guests,
+        reservation_date:formData.date,time_slot:formData.timeSlot,duration_minutes:durationHours*60,total_price_pence:totalPricePence,
+        seating_area:'Karaoke Room',special_occasion:'Private Karaoke Room',dietary_notes:formData.dietaryNotes||'',
+        ip_address:(req.headers['x-forwarded-for'] as string)||req.socket.remoteAddress||'127.0.0.1',actor:'GUEST_KARAOKE_CHECKOUT',
+        statusOverride:'Pending Payment',paymentStatus:'pending'});
+
+      const baseUrl='https://www.amicasoho.com';
+      const params=new URLSearchParams();
+      params.set('mode','payment');
+      params.set('payment_method_types[0]', 'card');
+      params.set('client_reference_id',created.booking_id);
+      params.set('success_url',baseUrl+'/karaoke-booking?payment=success&session_id={CHECKOUT_SESSION_ID}');
+      params.set('cancel_url',baseUrl+'/karaoke-booking?payment=cancelled&booking_id='+encodeURIComponent(created.booking_id));
+      const expiresAt = Math.min(Math.floor(Date.now() / 1000) + KARAOKE_CHECKOUT_WINDOW_MINUTES * 60, Math.floor(serviceInstant(formData.date, formData.timeSlot) / 1000));
+      params.set('expires_at', String(expiresAt));
+      params.set('metadata[booking_id]',created.booking_id); params.set('metadata[booking_type]','karaoke');
+      params.set('line_items[0][price_data][currency]','gbp'); params.set('line_items[0][price_data][unit_amount]',String(totalPricePence));
+      params.set('line_items[0][price_data][product_data][name]','AMICA SOHO Private Karaoke Room');
+      params.set('line_items[0][price_data][product_data][description]',guests+' guests · '+durationHours+' hours · £15 per guest for the first 2 hours, then £90 per extra hour');
+      params.set('line_items[0][quantity]','1'); if(formData.email)params.set('customer_email',formData.email);
+      const stripeResponse=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/x-www-form-urlencoded'},body:params.toString()});
+      const session=await stripeResponse.json().catch(()=>null);
+      if (!stripeResponse.ok || !/^cs_live_[A-Za-z0-9]+$/.test(session?.id ?? '') || typeof session?.url !== 'string' || !session.url.startsWith('https://checkout.stripe.com/')) {
+        if (!stripeResponse.ok) console.error('Karaoke Stripe session creation failed:', stripeResponse.status, session?.error?.code ?? 'unknown');
+        throw new Error('Stripe checkout could not be created.');
+      }
+      try { await attachKaraokePaymentSession(created.booking_id,session.id); }
+      catch (error) {
+        await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{method:'POST',headers:{Authorization:'Bearer '+secret}}).catch(()=>{});
+        throw error;
+      }
+      return res.status(201).json({success:true,bookingId:created.booking_id,checkoutUrl:session.url,totalPricePence});
+    } catch(error:any) {
+      if(bookingId) await failKaraokeCheckout(bookingId).catch(()=>{});
+      return res.status(error instanceof BookingValidationError?400:503).json({success:false,error:error instanceof BookingValidationError?error.message:'Secure checkout is temporarily unavailable. Please try again or contact AMICA SOHO.'});
+    }
+  });
 
   app.post('/api/bookings/karaoke/cancel-checkout', async (req,res) => {
     const bookingId=String(req.body?.bookingId||'');
@@ -432,7 +520,7 @@ async function configureServer() {
 
 
   app.post('/api/stripe/webhook', async (req,res) => {
-    const webhookSecret=process.env.STRIPE_WEBHOOK_SECRET;
+    const webhookSecret=process.env.STRIPE_WEBHOOK_SECRET?.trim();
     const rawBody=(req as any).rawBody as Buffer|undefined;
     const signature=req.headers['stripe-signature'];
     if(!webhookSecret||!rawBody||typeof signature!=='string')return res.status(400).json({success:false,error:'Invalid webhook request.'});

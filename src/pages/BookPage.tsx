@@ -1,6 +1,7 @@
 import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
+import { isKaraokeEnquiryStart } from '../lib/karaokeCheckout';
 import { appliesToKaraoke, appliesToRestaurant, karaokeBlockClashes, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
 import React, { useState, useMemo, useEffect } from 'react';
 import { PageId, BookingFormData, BookingConfirmation } from '../types';
@@ -63,7 +64,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
 
-  const [room,setRoom]=useState<{key:string,slots:string[],online:boolean}|null>(null);
+  const [room,setRoom]=useState<{key:string,slots:string[],checkoutSlots:string[],online:boolean}|null>(null);
   const [roomError,setRoomError]=useState(false);
   const roomKey=formData.date+':'+(formData.durationHours??2);
   useEffect(()=>{
@@ -71,14 +72,24 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     const controller=new AbortController();
     const check=async()=>{try{
       const r=await fetch('/api/karaoke/availability?date='+encodeURIComponent(formData.date)+'&hours='+(formData.durationHours??2),{cache:'no-store',signal:controller.signal});
-      if(!r.ok) throw Error();const data=await r.json(); if(!Array.isArray(data.slots))throw Error();
-      if(!controller.signal.aborted){setRoom({key:roomKey,slots:data.slots,online:data.checkoutEnabled===true});setRoomError(false);}
+      if(!r.ok) throw Error();const data=await r.json(); if(!Array.isArray(data.slots) || !Array.isArray(data.checkoutSlots))throw Error();
+      if(!controller.signal.aborted){setRoom({key:roomKey,slots:data.slots,checkoutSlots:data.checkoutSlots,online:data.checkoutEnabled===true});setRoomError(false);}
     }catch{if(!controller.signal.aborted){setRoom(null);setRoomError(true);}}};
     setRoomError(false);void check();const timer=setInterval(check,30000);window.addEventListener('focus',check);
     return ()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',check);};
   },[isKaraokeBooking,roomKey]);
   const available=room?.key===roomKey?room.slots:null;
-  const roomUnavailable=isKaraokeBooking&&(!available?.includes(formData.timeSlot)||!room?.online);
+  const checkoutSlots = room?.key === roomKey ? room.checkoutSlots : null;
+  const lateKaraokeStart = isKaraokeBooking && isKaraokeEnquiryStart(formData.timeSlot);
+  const karaokeEnquiry = isKaraokeBooking && (lateKaraokeStart || roomError || (available !== null && !room?.online));
+  const roomUnavailable = isKaraokeBooking && !checkoutSlots?.includes(formData.timeSlot);
+  const enquiryDetails = encodeURIComponent([
+    'Private karaoke room enquiry',
+    'Preferred service date: ' + formData.date,
+    'Start (London time): ' + formData.timeSlot,
+    'Duration: ' + (formData.durationHours ?? 2) + ' hours',
+    'Guests: ' + formData.guests,
+  ].join('\n'));
   // Custom Pop-Up Date Picker State
   const maxDurationHours = useMemo(() => maxKaraokeDurationHours(formData.date, formData.timeSlot), [formData.date, formData.timeSlot]);
   const karaokeTotalPence = formData.guests * 1500 + Math.max(0, (formData.durationHours ?? 2) - 2) * 9000;
@@ -320,8 +331,14 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         )}
       </div>
 
-      {isKaraokeBooking && <p role="status" className="rounded-lg border border-[#DFBE7B]/30 p-3 text-sm">{roomError?'Availability could not be loaded. Please retry shortly.':available===null?'Checking the private room…':!available.length?'No available starts for this date and duration. Choose another date or a shorter session.':'Available starts: '+available.join(' · ')}</p>}
-      {isKaraokeBooking && available && room?.online===false && <aside className="rounded-lg border border-[#D4B887]/40 p-4 text-sm"><strong>Reserve with our team</strong><p>Online payment is not available yet. Email us your preferred session. The room is reserved when our team confirms.</p><a className="inline-block py-2 underline" href={'mailto:reservations@amicasoho.com?subject='+encodeURIComponent('Private karaoke room enquiry')+'&body='+encodeURIComponent('Preferred date: '+formData.date+'\nStart: '+formData.timeSlot+'\nDuration: '+(formData.durationHours??2)+' hours\nGuests: '+formData.guests)}>Email reservations</a></aside>}
+      {isKaraokeBooking && (
+        <p role="status" className="rounded-lg border border-[#DFBE7B]/30 p-3 text-sm">
+          {roomError ? 'Availability could not be loaded.' : checkoutSlots === null ? 'Checking the private room…' : !room?.online
+            ? 'Online payment is currently unavailable.'
+            : checkoutSlots.length ? 'Book online for starts through 11pm (London time). For later starts, enquire with AMICA.'
+            : 'No online starts for this date and duration. Choose another date or a shorter session.'}
+        </p>
+      )}
       {/* Main Form starting directly with Date, Time, and Guests */}
       <form onSubmit={handleSubmit} className="bg-gradient-to-b from-[#180307] via-[#120205] to-[#0A0103] border border-[#DFBE7B]/40 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-6 relative overflow-hidden">
         
@@ -561,8 +578,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
               >
                 {!isKaraokeBooking && <option value="" disabled>{!availabilityReady ? 'Checking availability…' : mainAvailableSlots.length ? 'Select an available time' : 'No times available'}</option>}
                 {(isKaraokeBooking ? allTimeSlots : mainAvailableSlots).map((slot) => (
-                  <option disabled={isKaraokeBooking && (!available?.includes(slot) || serviceInstant(formData.date,slot)<Date.now()+Number(settings.cutoff_hours||1)*3600000)} key={slot} value={slot} className="bg-[#120205] text-[#FFEAA7]">
-                    {slot}{isKaraokeBooking && available && !available.includes(slot) ? ' — unavailable' : ''}
+                  <option disabled={isKaraokeBooking && !isKaraokeEnquiryStart(slot) && !(room?.online ? checkoutSlots : available)?.includes(slot)} key={slot} value={slot} className="bg-[#120205] text-[#FFEAA7]">
+                    {slot}{isKaraokeBooking && (isKaraokeEnquiryStart(slot) ? ' — enquire' : checkoutSlots && room?.online && !checkoutSlots.includes(slot) ? ' — unavailable' : '')}
                   </option>
                 ))}
               </select>
@@ -620,13 +637,14 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
               </select>
             </div>
             <p className="text-xs font-sans text-[#FDFBF7]/75">8-guest minimum · 2-hour minimum · £15 per guest for the first 2 hours · £90 per extra hour.</p>
-            <p className="text-xs font-sans text-[#FFEAA7]">Pay the full booking total securely with Stripe to confirm the room.</p>
+            {!karaokeEnquiry && <p className="text-xs font-sans text-[#FFEAA7]">Pay the full booking total securely with Stripe to confirm the room.</p>}
           </div>
         )}
 
         {/* =========================================================================
             4. GUEST CONTACT & OCCASION
            ========================================================================= */}
+        {!karaokeEnquiry && (
         <div className="space-y-3">
           <div className="flex items-center gap-2 border-b border-[#DFBE7B]/20 pb-2">
             <span className="w-6 h-6 rounded-full bg-[#DFBE7B] text-[#120205] text-xs font-bold font-sans flex items-center justify-center">4</span>
@@ -721,6 +739,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             />
           </div>
         </div>
+        )}
 
         {/* =========================================================================
             SUBMIT CTA
@@ -740,13 +759,23 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   </p>
                   {isKaraokeBooking && <>
                     <p className="mt-1 text-[11px] text-[#DFBE7B]/85">First 2 hours: {formData.guests} × £15{(formData.durationHours ?? 2) > 2 ? ` · Extra hours: ${(formData.durationHours ?? 2) - 2} × £90` : ''}</p>
-                    <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">Total to pay: {formatPounds(karaokeTotalPence)}</p>
+                    <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">{karaokeEnquiry ? 'Session total' : 'Total to pay'}: {formatPounds(karaokeTotalPence)}</p>
                   </>}
                 </>
             </div>
           </div>
           )}
 
+          {karaokeEnquiry ? (
+            <div className="space-y-3 rounded-lg border border-[#D4B887]/40 p-4 text-sm">
+              <p>{lateKaraokeStart ? 'For starts after 11pm (London time), enquire with AMICA.' : 'Contact AMICA to enquire about your chosen session.'} Your booking is confirmed when our team replies.</p>
+              <div className="flex flex-wrap gap-3">
+                <a className="inline-flex min-h-11 items-center rounded border border-[#D4B887]/60 px-3 text-[#FFEAA7]" href={'https://wa.me/447459959699?text=' + enquiryDetails} target="_blank" rel="noopener noreferrer">Enquire on WhatsApp</a>
+                <a className="inline-flex min-h-11 items-center rounded border border-[#D4B887]/60 px-3 text-[#FFEAA7]" href={'mailto:reservations@amicasoho.com?subject=Private%20karaoke%20room%20enquiry&body=' + enquiryDetails}>Email reservations</a>
+              </div>
+            </div>
+          ) : (
+          <>
           <button
             type="submit"
             disabled={roomUnavailable || isSubmitting || isVerifyingPayment || bookingSelectionUnavailable}
@@ -769,7 +798,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             ) : (
               <>
                 <CalendarIcon className="w-4 h-4" />
-                <span>{isVerifyingPayment ? 'Verifying payment…' : isKaraokeBooking ? (room?.online===false?'Reserve by email above':'Continue to secure payment') : 'Reserve Table'}</span>
+                <span>{isVerifyingPayment ? 'Verifying payment…' : isKaraokeBooking ? 'Continue to secure payment' : 'Reserve Table'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -779,6 +808,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             <ShieldCheck className="w-3.5 h-3.5 text-[#DFBE7B]" />
             <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : 'Tables reserved for 2 hours · No deposit required'}</span>
           </div>
+          </>
+          )}
         </div>
 
       </form>
