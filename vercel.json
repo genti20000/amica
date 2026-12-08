@@ -275,6 +275,14 @@
       "destination": "/wine-bar-soho/index.html"
     },
     {
+      "source": "/christmas",
+      "destination": "/christmas/index.html"
+    },
+    {
+      "source": "/christmas/",
+      "destination": "/christmas/index.html"
+    },
+    {
       "source": "/whats-on-near-amica",
       "destination": "/whats-on-near-amica/index.html"
     },
