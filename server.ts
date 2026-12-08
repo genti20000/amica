@@ -13,6 +13,7 @@ import {
   settlePlanBHold,
   BookingValidationError,
   getAllReservations,
+  getReservationDisplayPrice,
   getReservationById,
   getReservationByPaymentSession,
   changeKaraokePaymentState,
@@ -360,7 +361,7 @@ async function configureServer() {
           date: r.reservation_date,
           timeSlot: r.time_slot,
           durationHours: (r.duration_minutes || 120) / 60,
-          totalPricePence: r.total_price_pence,
+          totalPricePence: getReservationDisplayPrice(r) ?? undefined,
           seatingArea: r.seating_area,
           dietaryNotes: r.dietary_notes || '',
           specialOccasion: r.special_occasion || 'None / Casual Aperitivo'
@@ -452,7 +453,7 @@ async function configureServer() {
             date: reservation.reservation_date,
             timeSlot: reservation.time_slot,
             durationHours: (reservation.duration_minutes || 120) / 60,
-            totalPricePence: reservation.total_price_pence,
+            totalPricePence: getReservationDisplayPrice(reservation) ?? undefined,
             seatingArea: reservation.seating_area,
             dietaryNotes: reservation.dietary_notes || '',
             specialOccasion: reservation.special_occasion || 'None'
