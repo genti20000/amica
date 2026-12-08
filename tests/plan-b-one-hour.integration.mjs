@@ -110,6 +110,24 @@ try {
   assert.equal(login.status, 200);
   const admin = { Cookie: login.headers.get('set-cookie').split(';')[0] };
   assert.equal((await send(licencePath, approval, admin, 'PUT')).status, 200);
+  const specialDay = new Date(next);
+  specialDay.setUTCDate(specialDay.getUTCDate() + 4);
+  const specialDate = specialDay.toISOString().slice(0, 10);
+  const openingPath = '/api/admin/special-openings/' + specialDate;
+  const specialAvailability = () => fetchApi('/api/karaoke/availability?hours=2&date=' + specialDate).then(r => r.json());
+  const specialCheckout = () => send('/api/bookings/karaoke/checkout', {
+    formData: { ...guest, date: specialDate, timeSlot: '21:00', durationHours: 2 }, expectedTotalPence: 18400,
+  });
+  assert.deepEqual((await specialAvailability()).slots, []);
+  assert.equal((await specialCheckout()).status, 400);
+  assert.equal((await send(openingPath, { open: true }, admin, 'PUT')).status, 200);
+  assert.equal((await specialAvailability()).checkoutSlots.at(-1), '21:00');
+  assert.equal((await specialCheckout()).status, 201);
+  assert.equal((await bridge('hold', { ...hold, date: specialDate, slot: '21:00' })).status, 409);
+  assert.equal((await send('/api/admin/karaoke/licensing/' + specialDate, approval, admin, 'PUT')).status, 200);
+  assert.equal((await bridge('hold', { ...hold, date: specialDate, requestId: randomUUID() })).status, 200);
+  assert.equal((await send(openingPath, { open: false }, admin, 'PUT')).status, 409);
+
   const publicSettings = await fetchApi('/api/system/settings').then(r => r.json());
   assert.ok(!Object.keys(publicSettings.settings).some(key => key.startsWith('karaoke_licence:')));
   const approvedAvailability = await bridge('availability', { date, guests: 10, hours: 1 }).then(r => r.json());

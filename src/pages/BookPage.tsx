@@ -89,7 +89,6 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const available=room?.key===roomKey?room.slots:null;
   const checkoutSlots = room?.key === roomKey ? room.checkoutSlots : null;
   const publicFinish = room?.publicFinish ?? karaokePublicFinish(settings.karaoke_public_finish);
-  const latestTwoHourStart = isKaraokeBooking ? KARAOKE_STARTS.filter(slot => karaokeMaxHours(formData.date, slot, publicFinish) >= 2).at(-1) : undefined;
   const maxPublicHours = isKaraokeBooking ? karaokeMaxHours(formData.date, formData.timeSlot, publicFinish) : 2;
   const maxEnquiryHours = isKaraokeBooking ? karaokeMaxHours(formData.date, formData.timeSlot, KARAOKE_SERVICE_CLOSE) : 2;
   const enquiryOnly = isKaraokeBooking && maxPublicHours === 0;
@@ -121,7 +120,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchBlockedDates(), fetchSystemSettings(), isKaraokeBooking ? Promise.resolve([]) : fetchSpecialOpenings(), isKaraokeBooking ? Promise.resolve({}) : fetchTableOpeningTimes()]).then(([dates, s, openings, times]) => {
+    Promise.all([fetchBlockedDates(), fetchSystemSettings(), fetchSpecialOpenings(), isKaraokeBooking ? Promise.resolve({}) : fetchTableOpeningTimes()]).then(([dates, s, openings, times]) => {
       if (!active) return;
       setBlockedDates(dates);
       setSettings(s);
@@ -185,7 +184,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     });
   }, [formData.date]);
 
-  const isClosedDay = !isTableServiceDate(formData.date, isKaraokeBooking ? [] : specialOpenings);
+  const isClosedDay = !isTableServiceDate(formData.date, specialOpenings);
 
   // A partial dining closure does not disable the service date.
   const mainSlotBlock = (date: string, slot: string) => findTableBlock(blockedDates,date,slot,120);
@@ -326,12 +325,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
       {/* Compact Header with H1 Fade-In */}
       <div className="text-center space-y-1">
         <h1 className={`text-[#FDFBF7] animate-hero-fade-in ${isKaraokeBooking ? 'font-sans text-2xl sm:text-4xl font-semibold tracking-tight' : "font-['Cinzel',serif] text-2xl sm:text-4xl tracking-wider font-light"}`}>
-          {isKaraokeBooking ? <>Karaoke Room Booking<span className="block mt-1 text-[10px] sm:text-xs font-sans font-medium tracking-[0.28em] text-[#E8CCA0]">AMICA SOHO</span></> : <>Reserve a Table at <span className="text-[#E8CCA0]">AMICA SOHO</span></>}
+          {isKaraokeBooking ? 'Karaoke Room Booking' : <>Reserve a Table at <span className="text-[#E8CCA0]">AMICA SOHO</span></>}
         </h1>
-        <p className="text-xs text-[#DFBE7B]/85 font-sans">
-          {isKaraokeBooking ? `Wednesday – Saturday · Online sessions finish by ${publicFinish} London time` : 'Usually Wednesday – Saturday · 5:00 PM – 3:00 AM'}
-        </p>
-        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 1-hour minimum{latestTwoHourStart && ` · Latest 2-hour start ${latestTwoHourStart}`}</p>}
+        {!isKaraokeBooking && <p className="text-xs text-[#DFBE7B]/85 font-sans">Usually Wednesday – Saturday · 5:00 PM – 3:00 AM</p>}
         {isKaraokeBooking && <a href="/?book=true" className="inline-flex min-h-10 items-center text-xs text-[#DFBE7B] underline underline-offset-4 hover:text-[#FFEAA7]">Looking for a table? Book here</a>}
 
         {savedPairingsCount > 0 && (
@@ -502,7 +498,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 {pickerDays.map((cell, idx) => {
                   const isSelected = cell.dateStr === formData.date;
                   const isPast = cell.dateStr < todayStr;
-                  const isClosedSchedule = !isTableServiceDate(cell.dateStr, isKaraokeBooking ? [] : specialOpenings);
+                  const isClosedSchedule = !isTableServiceDate(cell.dateStr, specialOpenings);
                   const isBlocked = relevantBlocks.some((b) => b.blocked_date === cell.dateStr && isFullDay(b));
 
                   return (
@@ -660,7 +656,6 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 {Array.from({ length: Math.max(1, maxDurationHours) }, (_, i) => i + 1).map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
               </select>
             </div>
-            <p className="text-xs font-sans text-[#FDFBF7]/75">1 hour {formatPounds(KARAOKE_ONE_HOUR_PER_GUEST_PENCE)} per person · 2 hours {formatPounds(KARAOKE_TWO_HOURS_PER_GUEST_PENCE)} per person · {formatPounds(KARAOKE_EXTRA_HOUR_PENCE)} per extra hour.</p>
             {!karaokeEnquiry && <p className="text-xs font-sans text-[#FFEAA7]">Pay the full booking total securely with Stripe to confirm the room.</p>}
           </div>
         )}
@@ -732,7 +727,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
               />
             </div>
 
-            <div>
+            {!isKaraokeBooking && <div>
               <label className="block text-xs font-sans text-[#DFBE7B] uppercase tracking-wider mb-1 font-semibold">
                 Special Occasion
               </label>
@@ -747,10 +742,10 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 <option value="Group Celebration (Feasting)" className="bg-[#120205] text-[#FFEAA7]">Group Celebration / Party (1–20 Pax)</option>
                 <option value="Corporate / Client Entertaining" className="bg-[#120205] text-[#FFEAA7]">Corporate / Client Entertaining</option>
               </select>
-            </div>
+            </div>}
           </div>
 
-          <div>
+          {!isKaraokeBooking && <div>
             <label className="block text-xs font-sans text-[#DFBE7B] uppercase tracking-wider mb-1 font-semibold">
               Dietary Requirements / Special Requests
             </label>
@@ -761,7 +756,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
               onChange={(e) => setFormData({ ...formData, dietaryNotes: e.target.value })}
               className="w-full px-3.5 py-2.5 bg-[#0D0204] border border-[#DFBE7B]/30 rounded-lg text-sm text-[#FDFBF7] placeholder-[#DFBE7B]/30 focus:outline-none focus:border-[#DFBE7B] font-sans"
             />
-          </div>
+          </div>}
         </div>
         )}
 

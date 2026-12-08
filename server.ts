@@ -401,10 +401,8 @@ async function configureServer() {
 
   app.put('/api/admin/karaoke/licensing/:date', async (req, res) => {
     const { date } = req.params;
-    const serviceDate = new Date(date + 'T12:00:00Z');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(serviceDate.valueOf()) ||
-        serviceDate.toISOString().slice(0, 10) !== date || ![3, 4, 5, 6].includes(serviceDate.getUTCDay())) {
-      return res.status(400).json({ error: 'Choose a Wednesday to Saturday service date.' });
+    if (serviceWeekday(date) === null) {
+      return res.status(400).json({ error: 'Choose a valid service date.' });
     }
     try {
       const { authorisedUntil, reference, approvedBy } = req.body ?? {};
@@ -481,10 +479,9 @@ async function configureServer() {
         formData.name.trim().length>100||formData.phone.trim().length>30||
         (formData.dietaryNotes && (typeof formData.dietaryNotes!=='string'||formData.dietaryNotes.length>2000)))
         return res.status(400).json({success:false,error:'Check the date, time and contact details.'});
-      const date=new Date(formData.date+'T12:00:00Z');
-      const todayLondon=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
-      if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==formData.date||formData.date<todayLondon||![3,4,5,6].includes(date.getUTCDay()))
-        return res.status(400).json({success:false,error:'Choose a Wednesday to Saturday service date from today onwards.'});
+      const todayLondon = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+      if (serviceWeekday(formData.date) === null || formData.date < todayLondon)
+        return res.status(400).json({ success: false, error: 'Choose a valid service date from today onwards.' });
       const settings = await getVenueSettings();
       const finish = karaokePublicFinish(settings.karaoke_public_finish);
       if (!karaokeFinishesBy(formData.date, formData.timeSlot, durationHours * 60, finish)) {

@@ -126,6 +126,7 @@ export async function setKaraokeLicence(date: string, input: Omit<KaraokeLicence
   await ensureReservationPricingColumns();
   return transaction(async client => {
     await client.query('SELECT pg_advisory_xact_lock(230017)');
+    if (!(await acceptsServiceDate(client, date))) throw new BookingValidationError('Open this service date first.');
     const active = await client.query(
       "SELECT time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND seating_area='Karaoke Room' AND status=ANY($2::text[])",
       [date, occupyingStatuses],
@@ -155,7 +156,7 @@ async function recordKaraokeApproval(client: pg.PoolClient, id: string, session:
 
 const karaokeBlockClashes=(rows:any[],slot:string,hours:number)=>rows.some(r=>karaokeWindowClashes(r,slot,hours*60));
 export async function karaokeSlots(date:string,hours:number,staff=false):Promise<string[]> {
-  if (![3,4,5,6].includes(new Date(date+'T12:00:00Z').getUTCDay())) return [];
+  if (!(await acceptsServiceDate(db, date))) return [];
   await ensureReservationPricingColumns();
   if(process.env.PLAN_B_ENABLED==='true') await reapPlanBHolds();
   const [booked,blocks,settings]=await Promise.all([
@@ -208,7 +209,7 @@ export async function createReservation(data: { booking_id?: string; guest_name:
       }
       if(serviceInstant(data.reservation_date,data.time_slot)<=Date.now()+PLAN_B_TTL_MS) throw new BookingValidationError('Not enough time for checkout before the session.');
     }
-    if (!(await acceptsServiceDate(client, data.reservation_date, data.seating_area === 'Karaoke Room'))) {
+    if (!(await acceptsServiceDate(client, data.reservation_date))) {
       throw new BookingValidationError('The venue is closed on the selected date.');
     }
     if (data.seating_area !== 'Karaoke Room') {
@@ -247,7 +248,7 @@ export async function createPlanBHold(input:{requestId:string;guest_name:string;
   requirePlanB();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.requestId)) throw new BookingValidationError('Invalid request ID.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Number.isFinite(Date.parse(input.date+'T12:00:00Z'))||new Date(input.date+'T12:00:00Z').toISOString().slice(0,10)!==input.date) throw new BookingValidationError('Invalid service date.');
-  if(!KARAOKE_STARTS.includes(input.slot)||![3,4,5,6].includes(new Date(input.date+'T12:00:00Z').getUTCDay())||!Number.isInteger(input.durationMinutes)||input.durationMinutes<60||input.durationMinutes>600||input.durationMinutes%60!==0||serviceInstant(input.date,input.slot)+input.durationMinutes*60000>serviceInstant(input.date,'03:00')) throw new BookingValidationError('Invalid karaoke service window.');
+  if(!KARAOKE_STARTS.includes(input.slot)||!Number.isInteger(input.durationMinutes)||input.durationMinutes<60||input.durationMinutes>600||input.durationMinutes%60!==0||serviceInstant(input.date,input.slot)+input.durationMinutes*60000>serviceInstant(input.date,'03:00')) throw new BookingValidationError('Invalid karaoke service window.');
   if(!Number.isInteger(input.guests)||input.guests<8||input.guests>15||!Number.isSafeInteger(input.amountPence)||input.amountPence<1||input.amountPence>1000000) throw new BookingValidationError('Invalid guest count or payment amount.');
   if(typeof input.guest_name!=='string'||!input.guest_name.trim()||input.guest_name.length>100||typeof input.phone!=='string'||!input.phone.trim()||input.phone.length>30||typeof input.email!=='string'||input.email.length>128) throw new BookingValidationError('Invalid contact details.');
   const reservation=await createReservation({booking_id:PLAN_B_PREFIX+input.requestId.toLowerCase(),guest_name:input.guest_name,email:input.email,phone:input.phone,guests:input.guests,reservation_date:input.date,time_slot:input.slot,duration_minutes:input.durationMinutes,total_price_pence:input.amountPence,seating_area:'Karaoke Room',special_occasion:'LKC PLAN B',actor:'LKC_INTEGRATION',statusOverride:'Pending Payment',paymentStatus:'pending'},true);
@@ -344,7 +345,7 @@ export async function updateReservationStatus(id: string, status: string, actor=
     if (!current) return null;
     if (occupyingStatuses.includes(status)) {
       if (!occupyingStatuses.includes(current.status) && current.reservation_date >= new Date().toLocaleDateString('en-CA', {timeZone:'Europe/London'}) &&
-          !(await acceptsServiceDate(client, current.reservation_date, current.seating_area === 'Karaoke Room'))) {
+          !(await acceptsServiceDate(client, current.reservation_date))) {
         throw new BookingValidationError('The venue is closed on the reservation date.');
       }
       if (!occupyingStatuses.includes(current.status) && current.seating_area !== 'Karaoke Room' && current.reservation_date >= new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'})) {
@@ -399,9 +400,9 @@ export async function removeBlockedDate(value:number|string, actor='ADMIN_PORTAL
   return transaction(async client=>{await client.query('SELECT pg_advisory_xact_lock(230017)');const key=/^\d+$/.test(String(value))?'id':'blocked_date';const r=await client.query(`DELETE FROM blocked_dates WHERE ${key}=$1 RETURNING id`,[value]);if(!r.rows.length)return false;await logAudit('SYSTEM_SETTINGS','BLOCKED_DATE_REMOVED',actor,String(value),client);return true;});
 }
 export const specialOpeningPrefix = 'table_special_opening:';
-async function acceptsServiceDate(client: pg.PoolClient, date: string, karaoke: boolean) {
+async function acceptsServiceDate(client: pg.Pool | pg.PoolClient, date: string) {
   if (isTableServiceDate(date, [])) return true;
-  if (karaoke || !isSpecialOpeningDate(date)) return false;
+  if (!isSpecialOpeningDate(date)) return false;
   const result = await client.query("SELECT 1 FROM venue_settings WHERE key=$1 AND value='true'", [specialOpeningPrefix + date]);
   return Boolean(result.rowCount);
 }
@@ -422,7 +423,7 @@ export async function setSpecialOpening(date: string, open: boolean) {
       const changed = await client.query("INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,'true',$2) ON CONFLICT (key) DO NOTHING", [key,new Date().toISOString()]);
       if (changed.rowCount) await logAudit('SYSTEM_SETTINGS','SPECIAL_OPENING_ADDED','ADMIN_PORTAL',date,client);
     } else {
-      const bookings = await client.query("SELECT 1 FROM reservations WHERE reservation_date=$1 AND seating_area IS DISTINCT FROM 'Karaoke Room' AND status=ANY($2::text[]) LIMIT 1", [date,occupyingStatuses]);
+      const bookings = await client.query("SELECT 1 FROM reservations WHERE reservation_date=$1 AND status=ANY($2::text[]) LIMIT 1", [date,occupyingStatuses]);
       if (bookings.rowCount) throw new BookingValidationError('This date has active reservations. Resolve them before removing the special opening.');
       const changed = await client.query('DELETE FROM venue_settings WHERE key=$1', [key]);
       if (changed.rowCount) await logAudit('SYSTEM_SETTINGS','SPECIAL_OPENING_REMOVED','ADMIN_PORTAL',date,client);
@@ -443,7 +444,7 @@ export async function setTableOpeningTime(date:string,time:string) {
   if (!validOpeningTime(time)) throw new BookingValidationError('Choose a half-hour opening time between 12:00 and 23:00.');
   await transaction(async client=>{
     await client.query('SELECT pg_advisory_xact_lock(230017)');
-    if (!(await acceptsServiceDate(client,date,false))) throw new BookingValidationError('Open this service date first.');
+    if (!(await acceptsServiceDate(client, date))) throw new BookingValidationError('Open this service date first.');
     if ((await isDateBlocked(date,undefined,client)).blocked) throw new BookingValidationError('Remove the full-day closure before changing opening hours.');
     const rows=await client.query("SELECT time_slot FROM reservations WHERE reservation_date=$1 AND seating_area IS DISTINCT FROM 'Karaoke Room' AND status=ANY($2::text[])",[date,occupyingStatuses]);
     if (rows.rows.some(row=>serviceMinutes(String(row.time_slot)) < serviceSlotMinute(time))) throw new BookingValidationError('An existing active reservation starts before the proposed opening time. Keep its current opening hours or resolve that booking first.');
