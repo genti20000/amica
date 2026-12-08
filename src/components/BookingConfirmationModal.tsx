@@ -26,6 +26,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   const { bookingId, formData } = confirmation;
   const isKaraokeBooking = formData.seatingArea === 'Karaoke Room';
   const durationHours = formData.durationHours ?? 2;
+  const durationLabel = `${durationHours} ${durationHours === 1 ? 'hour' : 'hours'}`;
   const totalPricePence = formData.totalPricePence ?? formData.guests * 1500 + Math.max(0, durationHours - 2) * 9000;
   const isConfirmed = confirmation.status !== 'Pending';
 
@@ -49,7 +50,7 @@ BEGIN:VEVENT
 UID:${bookingId}@amicasoho.com
 DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')}
 SUMMARY:${isKaraokeBooking?'Private Karaoke Room':'Table Reservation'} at AMICA SOHO (${formData.guests} Pax)
-DESCRIPTION:${isKaraokeBooking?`Private karaoke room for ${formData.guests} guests, ${durationHours} hours. Ref: ${bookingId}.`:`Table reservation for ${formData.guests} guests. Ref: ${bookingId}.`} Opening hours: Wednesday to Saturday from 5:00 PM to 3:00 AM.
+DESCRIPTION:${isKaraokeBooking?`Private karaoke room for ${formData.guests} guests, ${durationLabel}. Ref: ${bookingId}.`:`Table reservation for ${formData.guests} guests. Ref: ${bookingId}.`} Opening hours: Wednesday to Saturday from 5:00 PM to 3:00 AM.
 LOCATION:AMICA SOHO, 23 Frith Street, Soho, London W1D 4RR
 DTSTART;TZID=Europe/London:${dtStart}
 DTEND;TZID=Europe/London:${dtEnd}
@@ -76,7 +77,7 @@ END:VCALENDAR`;
       `Date: ${formData.date}\n` +
       `Time: ${formData.timeSlot}\n` +
       `Party Size: ${formData.guests} Guests\n` +
-      (isKaraokeBooking ? `Session: ${durationHours} hours\nTotal: £${(totalPricePence / 100).toFixed(2)}\n` : '') +
+      (isKaraokeBooking ? `Session: ${durationLabel}\nTotal: £${(totalPricePence / 100).toFixed(2)}\n` : '') +
       `Occasion: ${formData.specialOccasion || 'Casual Dining & Drinks'}\n` +
       `Venue: 23 Frith Street, Soho, London W1D 4RR\n` +
       `Hours: Wed–Sat, 5:00 PM – 3:00 AM`;
@@ -152,7 +153,7 @@ END:VCALENDAR`;
             </div>
           </div>
 
-          {isKaraokeBooking && <div className="flex items-center justify-between border-b border-[#DFBE7B]/20 pb-3 text-xs font-sans"><span className="text-[#DFBE7B]">Session · {durationHours} hours</span><strong className="text-[#FFEAA7]">Paid · £{(totalPricePence / 100).toFixed(2)}</strong></div>}
+          {isKaraokeBooking && <div className="flex items-center justify-between border-b border-[#DFBE7B]/20 pb-3 text-xs font-sans"><span className="text-[#DFBE7B]">Session · {durationLabel}</span><strong className="text-[#FFEAA7]">Paid · £{(totalPricePence / 100).toFixed(2)}</strong></div>}
 
           <div className="space-y-1.5 text-xs text-[#FDFBF7]/80 font-sans">
             <div className="flex items-start gap-2">

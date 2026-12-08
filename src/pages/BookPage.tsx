@@ -1,7 +1,13 @@
 import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
-import { isKaraokeEnquiryStart } from '../lib/karaokeCheckout';
+import {
+  isKaraokeEnquiryStart,
+  karaokePrice,
+  KARAOKE_ONE_HOUR_PER_GUEST_PENCE,
+  KARAOKE_TWO_HOURS_PER_GUEST_PENCE,
+  KARAOKE_EXTRA_HOUR_PENCE,
+} from '../lib/karaokeCheckout';
 import { appliesToKaraoke, appliesToRestaurant, karaokeBlockClashes, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
 import React, { useState, useMemo, useEffect } from 'react';
 import { PageId, BookingFormData, BookingConfirmation } from '../types';
@@ -92,7 +98,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   ].join('\n'));
   // Custom Pop-Up Date Picker State
   const maxDurationHours = useMemo(() => maxKaraokeDurationHours(formData.date, formData.timeSlot), [formData.date, formData.timeSlot]);
-  const karaokeTotalPence = formData.guests * 1500 + Math.max(0, (formData.durationHours ?? 2) - 2) * 9000;
+  const karaokeHours = formData.durationHours ?? 2;
+  const karaokeTotalPence = karaokePrice(formData.guests, karaokeHours);
+  const guestRate = karaokeHours === 1 ? KARAOKE_ONE_HOUR_PER_GUEST_PENCE : KARAOKE_TWO_HOURS_PER_GUEST_PENCE;
 
   useEffect(() => {
     if (isKaraokeBooking && (formData.durationHours ?? 2) > maxDurationHours) {
@@ -294,7 +302,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
     if (isKaraokeBooking) {
       setIsSubmitting(true);
-      fetch('/api/bookings/karaoke/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ formData }) })
+      fetch('/api/bookings/karaoke/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ formData, expectedTotalPence: karaokeTotalPence }) })
         .then(async (response) => { const result = await response.json().catch(() => null); if (!response.ok || !result?.success || !result.checkoutUrl) throw new Error(result?.error || 'Secure checkout could not be started.'); window.location.assign(result.checkoutUrl); })
         .catch((error) => setErrorMessage(error instanceof Error ? error.message : 'Secure checkout could not be started.'))
         .finally(() => setIsSubmitting(false));
@@ -321,7 +329,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         <p className="text-xs text-[#DFBE7B]/85 font-sans">
           Usually Wednesday – Saturday · 5:00 PM – 3:00 AM
         </p>
-        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 2-hour minimum</p>}
+        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 1-hour minimum</p>}
         {isKaraokeBooking && <a href="/?book=true" className="inline-flex min-h-10 items-center text-xs text-[#DFBE7B] underline underline-offset-4 hover:text-[#FFEAA7]">Looking for a table? Book here</a>}
 
         {savedPairingsCount > 0 && (
@@ -633,10 +641,10 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="karaoke-duration" className="text-xs font-sans text-[#DFBE7B] uppercase tracking-wider font-semibold">Session length</label>
               <select id="karaoke-duration" value={formData.durationHours ?? 2} onChange={(e) => setFormData({ ...formData, durationHours: Number(e.target.value) })} className="min-h-11 rounded-lg border border-[#DFBE7B]/40 bg-[#0D0204] px-3 text-sm text-[#FDFBF7] font-sans">
-                {Array.from({ length: Math.max(1, maxDurationHours - 1) }, (_, i) => i + 2).map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
+                {Array.from({ length: Math.max(1, maxDurationHours) }, (_, i) => i + 1).map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
               </select>
             </div>
-            <p className="text-xs font-sans text-[#FDFBF7]/75">8-guest minimum · 2-hour minimum · £15 per guest for the first 2 hours · £90 per extra hour.</p>
+            <p className="text-xs font-sans text-[#FDFBF7]/75">1 hour {formatPounds(KARAOKE_ONE_HOUR_PER_GUEST_PENCE)} per person · 2 hours {formatPounds(KARAOKE_TWO_HOURS_PER_GUEST_PENCE)} per person · {formatPounds(KARAOKE_EXTRA_HOUR_PENCE)} per extra hour.</p>
             {!karaokeEnquiry && <p className="text-xs font-sans text-[#FFEAA7]">Pay the full booking total securely with Stripe to confirm the room.</p>}
           </div>
         )}
@@ -755,10 +763,10 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   </span>
                   <p className="text-[#FDFBF7]/90 text-[11px]">
                     {formData.date} · {formData.timeSlot} · {formData.guests} {formData.guests === 1 ? 'Guest' : 'Guests'}
-                    {isKaraokeBooking && <> · {formData.durationHours ?? 2} hours</>}
+                    {isKaraokeBooking && <> · {karaokeHours} {karaokeHours === 1 ? 'hour' : 'hours'}</>}
                   </p>
                   {isKaraokeBooking && <>
-                    <p className="mt-1 text-[11px] text-[#DFBE7B]/85">First 2 hours: {formData.guests} × £15{(formData.durationHours ?? 2) > 2 ? ` · Extra hours: ${(formData.durationHours ?? 2) - 2} × £90` : ''}</p>
+                    <p className="mt-1 text-[11px] text-[#DFBE7B]/85">{karaokeHours === 1 ? '1 hour' : 'First 2 hours'}: {formData.guests} × {formatPounds(guestRate)}{karaokeHours > 2 ? ` · Extra hours: ${karaokeHours - 2} × ${formatPounds(KARAOKE_EXTRA_HOUR_PENCE)}` : ''}</p>
                     <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">{karaokeEnquiry ? 'Session total' : 'Total to pay'}: {formatPounds(karaokeTotalPence)}</p>
                   </>}
                 </>

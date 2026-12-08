@@ -91,7 +91,7 @@ export function generateConfirmationEmailHtml(reservation: ReservationRow): stri
           <span class="detail-label">Party Size</span>
           <span class="detail-value">${reservation.guests} ${reservation.guests === 1 ? 'Guest' : 'Guests'}</span>
         </div>
-        ${isKaraoke ? `<div class="detail-row"><span class="detail-label">Session</span><span class="detail-value">${(reservation.duration_minutes || 120) / 60} hours</span></div><div class="detail-row"><span class="detail-label">Booking Total</span><span class="detail-value">${karaokePrice}</span></div>` : ''}
+        ${isKaraoke ? `<div class="detail-row"><span class="detail-label">Session</span><span class="detail-value">${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}</span></div><div class="detail-row"><span class="detail-label">Booking Total</span><span class="detail-value">${karaokePrice}</span></div>` : ''}
         <div class="detail-row">
           <span class="detail-label">Occasion</span>
           <span class="detail-value">${escapeHtml(reservation.special_occasion || 'Casual Dining & Drinks')}</span>
@@ -112,7 +112,7 @@ export function generateConfirmationEmailHtml(reservation: ReservationRow): stri
         <strong>Important Information For Your Visit:</strong><br>
         • <strong>Arrival Window:</strong> ${isKaraoke ? 'Please arrive at your booked time.' : 'Tables are held for 15 minutes past your booked time.'}<br>
         • <strong>Opening Hours:</strong> Wednesday to Saturday from 5:00 PM to 3:00 AM (17:00 – 03:00).<br>
-        ${isKaraoke ? '<strong>Session Price:</strong> £15 per guest for the first two hours, then £90 per additional hour.' : '<strong>No Deposit Required:</strong> Enjoy full complimentary booking. If your plans change, cancellations are free up to 2 hours prior.'}
+        ${isKaraoke ? '' : '<strong>No Deposit Required:</strong> Enjoy full complimentary booking. If your plans change, cancellations are free up to 2 hours prior.'}
       </div>
     </div>
 
@@ -149,13 +149,13 @@ Reference:    ${reservation.booking_id}
 Date:         ${formattedDate}
 Time:         ${reservation.time_slot}
 Party Size:   ${reservation.guests} ${reservation.guests === 1 ? 'Guest' : 'Guests'}
-${isKaraoke ? `Session:      ${(reservation.duration_minutes || 120) / 60} hours\nTotal:        ${karaokePrice}\n` : ''}Occasion:     ${reservation.special_occasion || 'Casual Dining & Drinks'}
+${isKaraoke ? `Session:      ${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}\nTotal:        ${karaokePrice}\n` : ''}Occasion:     ${reservation.special_occasion || 'Casual Dining & Drinks'}
 ${reservation.dietary_notes ? `Notes:        ${reservation.dietary_notes}\n` : ''}Venue:        AMICA SOHO, 23 Frith Street, Soho, London W1D 4RR
 Hours:        Wednesday to Saturday, 5:00 PM – 3:00 AM
 
 IMPORTANT INFORMATION:
 - ${isKaraoke ? 'Please arrive at your booked time.' : 'Your table is held for 15 minutes past your booked time.'}
-${isKaraoke ? '- Price: £15 per guest for the first two hours, then £90 per additional hour.' : '- No deposit required. Free cancellations up to 2 hours prior.'}
+${isKaraoke ? '' : '- No deposit required. Free cancellations up to 2 hours prior.'}
 - Contact: reservations@amicasoho.com
 
 We look forward to welcoming you to Soho.

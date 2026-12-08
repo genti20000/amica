@@ -38,7 +38,7 @@ import {
 import { isSpecialOpeningDate, serviceWeekday } from './src/lib/specialOpening.js';
 import { openingTimePrefix, validOpeningTime, tableStartSlots } from './src/lib/tableOpeningTimes.js';
 import { serviceInstant } from './src/lib/serviceTime.js';
-import { KARAOKE_CHECKOUT_WINDOW_MINUTES, isKaraokeEnquiryStart } from './src/lib/karaokeCheckout.js';
+import { KARAOKE_CHECKOUT_WINDOW_MINUTES, isKaraokeEnquiryStart, karaokePrice } from './src/lib/karaokeCheckout.js';
 import {
   sendReservationEmail,
   generateConfirmationEmailHtml,
@@ -280,10 +280,10 @@ async function configureServer() {
         return res.status(400).json({success:false,error:'Choose a start time no later than 01:00 for this special opening.'});
       }
       const hours=Number(formData.durationHours??2);
-      if(karaoke && (guests<8 || guests>15 || !Number.isInteger(hours) || hours<2 || hours>10 ||
+      if(karaoke && (guests<8 || guests>15 || !Number.isInteger(hours) || hours<1 || hours>10 ||
         serviceInstant(formData.date,formData.timeSlot)<Date.now() ||
         serviceInstant(formData.date,formData.timeSlot)+hours*3600000>serviceInstant(formData.date,'03:00')))
-        return res.status(400).json({success:false,error:'Select 8–15 guests and a future session of at least two whole hours ending by 03:00.'});
+        return res.status(400).json({success:false,error:'Select 8–15 guests and a future session of at least one whole hour ending by 03:00.'});
       const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
       const created = await createReservation({
         booking_id: typeof bookingId === 'string' && /^[A-Za-z0-9-]{6,80}$/.test(bookingId) ? bookingId : undefined,
@@ -297,7 +297,7 @@ async function configureServer() {
         special_occasion: formData.specialOccasion || 'Casual Dining & Drinks',
         dietary_notes: formData.dietaryNotes || '',
         ip_address: clientIp,
-        ...(karaoke ? {duration_minutes:hours*60,total_price_pence:guests*1500+(hours-2)*9000,statusOverride:'Confirmed'} : {}),
+        ...(karaoke ? {duration_minutes:hours*60,total_price_pence:karaokePrice(guests,hours),statusOverride:'Confirmed'} : {}),
         actor: 'ADMIN_PORTAL',
         bypassCutoff: true
       });
@@ -371,7 +371,7 @@ async function configureServer() {
   app.get(['/api/karaoke/availability','/api/admin/karaoke/availability'],async(req,res)=>{
     res.set('Cache-Control','no-store');
     const date=String(req.query.date||''),hours=Number(req.query.hours??2);
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<2||hours>10)return res.status(400).json({error:'Invalid date or session length.'});
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<1||hours>10)return res.status(400).json({error:'Invalid date or session length.'});
     try {
       const checkoutEnabled = Boolean(karaokeStripeKey());
       const slots = await karaokeSlots(date, hours, req.path === '/api/admin/karaoke/availability');
@@ -445,7 +445,7 @@ async function configureServer() {
         return res.status(400).json({success:false,error:'Enter the lead guest name and mobile number.'});
       const guests=Number(formData.guests),durationHours=Number(formData.durationHours ?? 2);
       if(!Number.isInteger(guests)||guests<8||guests>15) return res.status(400).json({success:false,error:'The karaoke room has an 8-guest minimum and a 15-guest maximum.'});
-      if(!Number.isInteger(durationHours)||durationHours<2||durationHours>10) return res.status(400).json({success:false,error:'Choose a session of at least two whole hours.'});
+      if(!Number.isInteger(durationHours)||durationHours<1||durationHours>10) return res.status(400).json({success:false,error:'Choose a session of at least one whole hour.'});
       const validSlots=['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00'];
       if(!/^\d{4}-\d{2}-\d{2}$/.test(formData.date||'')||!validSlots.includes(formData.timeSlot)||
         (formData.email && (typeof formData.email!=='string'||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)||formData.email.length>128))||
@@ -462,8 +462,11 @@ async function configureServer() {
         return res.status(400).json({ success: false, error: 'There is not enough time to complete payment before the session. Choose another start or enquire with AMICA.' });
       }
 
+      const totalPricePence = karaokePrice(guests, durationHours);
+      if (req.body.expectedTotalPence !== totalPricePence) {
+        return res.status(409).json({ success: false, error: 'The booking price has changed. Refresh the page to review the latest price before continuing.' });
+      }
       bookingId='AMICA-'+randomUUID();
-      const totalPricePence=guests*1500+(durationHours-2)*9000;
       const created=await createReservation({booking_id:bookingId,guest_name:formData.name,email:formData.email||'',phone:formData.phone,guests,
         reservation_date:formData.date,time_slot:formData.timeSlot,duration_minutes:durationHours*60,total_price_pence:totalPricePence,
         seating_area:'Karaoke Room',special_occasion:'Private Karaoke Room',dietary_notes:formData.dietaryNotes||'',
@@ -482,7 +485,7 @@ async function configureServer() {
       params.set('metadata[booking_id]',created.booking_id); params.set('metadata[booking_type]','karaoke');
       params.set('line_items[0][price_data][currency]','gbp'); params.set('line_items[0][price_data][unit_amount]',String(totalPricePence));
       params.set('line_items[0][price_data][product_data][name]','AMICA SOHO Private Karaoke Room');
-      params.set('line_items[0][price_data][product_data][description]',guests+' guests · '+durationHours+' hours · £15 per guest for the first 2 hours, then £90 per extra hour');
+      params.set('line_items[0][price_data][product_data][description]',`${guests} guests · ${durationHours} ${durationHours === 1 ? 'hour' : 'hours'}`);
       params.set('line_items[0][quantity]','1'); if(formData.email)params.set('customer_email',formData.email);
       const stripeResponse=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/x-www-form-urlencoded'},body:params.toString()});
       const session=await stripeResponse.json().catch(()=>null);
@@ -561,7 +564,7 @@ async function configureServer() {
       const { formData, bookingType = 'table', bookingId } = req.body;
       if (!['table', 'karaoke'].includes(bookingType)) return res.status(400).json({ success: false, error: 'Choose a valid booking type.' });
       const isKaraokeBooking = bookingType === 'karaoke';
-      if (isKaraokeBooking) return res.status(400).json({success:false,error:'Public online karaoke booking is not available here.'});
+      if (isKaraokeBooking || formData?.seatingArea === 'Karaoke Room') return res.status(400).json({success:false,error:'Please use secure karaoke checkout to book the private room.'});
       if (!formData || !formData.name || !formData.phone) {
         return res.status(400).json({ success: false, error: 'Missing required guest contact information' });
       }
@@ -587,8 +590,8 @@ async function configureServer() {
       }
 
       const durationHours = isKaraokeBooking ? Number(formData.durationHours ?? 2) : 2;
-      if (!Number.isInteger(durationHours) || durationHours < 2 || durationHours > 10) {
-        return res.status(400).json({ success: false, error: 'Choose a karaoke session of at least two whole hours.' });
+      if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 10) {
+        return res.status(400).json({ success: false, error: 'Choose a karaoke session of at least one whole hour.' });
       }
       const closeTime = serviceInstant(formData.date, '03:00');
       if (serviceInstant(formData.date, formData.timeSlot) + durationHours * 3600000 > closeTime) {
@@ -615,7 +618,7 @@ async function configureServer() {
         reservation_date: formData.date,
         time_slot: formData.timeSlot,
         duration_minutes: durationHours * 60,
-        total_price_pence: isKaraokeBooking ? guests * 1500 + (durationHours - 2) * 9000 : undefined,
+        total_price_pence: isKaraokeBooking ? karaokePrice(guests, durationHours) : undefined,
         seating_area: isKaraokeBooking ? 'Karaoke Room' : (formData.seatingArea || 'Vault Dining'),
         special_occasion: isKaraokeBooking ? 'Private Karaoke Room' : (formData.specialOccasion || 'Casual Dining & Drinks'),
         dietary_notes: formData.dietaryNotes || '',

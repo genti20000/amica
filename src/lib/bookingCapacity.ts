@@ -30,7 +30,7 @@ export function fitsBookingCapacity(candidate: Occupancy, existing: Occupancy[])
   return true;
 }
 
-// The venue has one karaoke room, reserved exclusively for a two-hour slot.
+// The venue has one karaoke room, reserved exclusively for the booked duration.
 export function fitsKaraokeCapacity(candidate: Occupancy, existing: Occupancy[]): boolean {
   if (!Number.isInteger(candidate.guests) || candidate.guests < 8 || candidate.guests > 15) return false;
   const start = serviceInstant(candidate.reservation_date, candidate.time_slot);

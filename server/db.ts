@@ -179,7 +179,7 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     if (!data.bypassCutoff && serviceInstant(data.reservation_date,data.time_slot)<Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000) throw new BookingValidationError('Please choose a later reservation time. The booking cutoff has passed.');
     if(data.seating_area!=='Karaoke Room' && (data.guests < Number(settings.min_pax||1) || data.guests > Number(settings.max_pax||20))) throw new BookingValidationError('Please choose a supported party size.');
     const durationMinutes = data.duration_minutes ?? 120;
-    if (!Number.isInteger(durationMinutes) || durationMinutes < (internalPlanB && data.seating_area==='Karaoke Room' ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError('Reservation duration must be at least two hours.');
+    if (!Number.isInteger(durationMinutes) || durationMinutes < (data.seating_area === 'Karaoke Room' ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError(data.seating_area === 'Karaoke Room' ? 'Karaoke reservations must last at least one hour.' : 'Table reservations must last at least two hours.');
     await assertCapacity(client, { ...data, duration_minutes: durationMinutes });
     const status=data.statusOverride || (settings.auto_confirm==='false'?'Pending':'Confirmed');
     const paymentStatus=data.paymentStatus || 'unpaid';
