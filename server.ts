@@ -506,7 +506,7 @@ async function configureServer() {
       const baseUrl='https://www.amicasoho.com';
       const params=new URLSearchParams();
       params.set('mode','payment');
-      params.set('payment_method_types[0]', 'card');
+      params.set('allowed_payment_method_types[0]', 'card');
       params.set('client_reference_id',created.booking_id);
       params.set('success_url',baseUrl+'/karaoke-booking?payment=success&session_id={CHECKOUT_SESSION_ID}');
       params.set('cancel_url',baseUrl+'/karaoke-booking?payment=cancelled&booking_id='+encodeURIComponent(created.booking_id));
@@ -521,22 +521,12 @@ async function configureServer() {
       const session=await stripeResponse.json().catch(()=>null);
       if (!stripeResponse.ok || !/^cs_live_[A-Za-z0-9]+$/.test(session?.id ?? '') || typeof session?.url !== 'string' || !session.url.startsWith('https://checkout.stripe.com/')) {
         const stripeError = session?.error;
-        const requestId = stripeResponse.headers.get('request-id');
-        // Stripe receives no guest details when an email address is omitted.
-        const message = !formData.email && stripeError?.type === 'invalid_request_error' && typeof stripeError.message === 'string'
-          ? stripeError.message
-            .replace(/\b(?:sk|rk|pk)_(?:live|test)_[\w-]+\b/g, '[redacted key]')
-            .replace(/\bAMICA-[0-9a-f-]{36}\b/gi, '[booking reference]')
-            .replace(/https?:\/\/[^\s]+/g, '[url]')
-            .slice(0, 300)
-          : undefined;
         console.error('Karaoke Stripe session creation failed', {
           status: stripeResponse.status,
-          requestId,
+          requestId: stripeResponse.headers.get('request-id'),
           type: stripeError?.type,
           code: stripeError?.code,
           parameter: stripeError?.param,
-          message,
         });
         throw new Error('Stripe checkout could not be created.');
       }

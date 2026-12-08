@@ -39,6 +39,8 @@ try {
   globalThis.fetch = (url, options) => {
     if (url === 'https://api.stripe.com/v1/checkout/sessions') {
       const form = new URLSearchParams(options.body);
+      assert.equal(form.get('allowed_payment_method_types[0]'), 'card');
+      assert.equal(form.has('payment_method_types[0]'), false);
       const id = 'cs_live_fixture' + (stripeSessions.length + 1);
       stripeSessions.push({ id, amount: Number(form.get('line_items[0][price_data][unit_amount]')), bookingId: form.get('metadata[booking_id]') });
       return Promise.resolve(Response.json({ id, url: 'https://checkout.stripe.com/c/pay/' + id }));
