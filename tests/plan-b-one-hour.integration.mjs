@@ -114,7 +114,12 @@ try {
   const login = await send('/api/admin/login', { password: 'fixture-admin' });
   assert.equal(login.status, 200);
   const admin = { Cookie: login.headers.get('set-cookie').split(';')[0] };
-  assert.equal((await send(licencePath, approval, admin, 'PUT')).status, 200);
+  const readLicence = () => fetchApi(licencePath, { headers: admin }).then(response => response.json());
+  assert.deepEqual(await readLicence(), { success: true, approval: null });
+  const savedLicence = await send(licencePath, approval, admin, 'PUT');
+  assert.equal(savedLicence.status, 200);
+  assert.equal((await savedLicence.json()).success, true);
+  assert.equal((await readLicence()).approval.reference, approval.reference);
   const specialDay = new Date(next);
   specialDay.setUTCDate(specialDay.getUTCDate() + 4);
   const specialDate = specialDay.toISOString().slice(0, 10);

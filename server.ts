@@ -400,7 +400,7 @@ async function configureServer() {
   });
   app.get('/api/admin/karaoke/licensing/:date', async (req, res) => {
     try {
-      return res.json({ approval: await getKaraokeLicence(req.params.date) });
+      return res.json({ success: true, approval: await getKaraokeLicence(req.params.date) });
     } catch {
       return res.status(503).json({ error: 'Licensing record unavailable.' });
     }
@@ -413,7 +413,7 @@ async function configureServer() {
     }
     try {
       const { authorisedUntil, reference, approvedBy } = req.body ?? {};
-      return res.json({ approval: await setKaraokeLicence(date, { authorisedUntil, reference, approvedBy }) });
+      return res.json({ success: true, approval: await setKaraokeLicence(date, { authorisedUntil, reference, approvedBy }) });
     } catch (error) {
       const invalid = error instanceof BookingValidationError;
       return res.status(invalid ? 400 : 503).json({ error: invalid ? error.message : 'Could not save the licensing authorisation.' });
