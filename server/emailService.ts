@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { logAudit, ReservationRow } from './db.js';
+import { getReservationDisplayPrice, logAudit, ReservationRow } from './db.js';
 
 export interface EmailDispatchResult {
   success: boolean;
@@ -26,7 +26,8 @@ export function generateConfirmationEmailHtml(reservation: ReservationRow): stri
     year: 'numeric'
   });
   const isKaraoke = reservation.seating_area === 'Karaoke Room';
-  const karaokePrice = reservation.total_price_pence == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(reservation.total_price_pence / 100);
+  const displayPricePence = getReservationDisplayPrice(reservation);
+  const karaokePrice = displayPricePence == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(displayPricePence / 100);
 
   return `
 <!DOCTYPE html>
@@ -91,7 +92,8 @@ export function generateConfirmationEmailHtml(reservation: ReservationRow): stri
           <span class="detail-label">Party Size</span>
           <span class="detail-value">${reservation.guests} ${reservation.guests === 1 ? 'Guest' : 'Guests'}</span>
         </div>
-        ${isKaraoke ? `<div class="detail-row"><span class="detail-label">Session</span><span class="detail-value">${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}</span></div><div class="detail-row"><span class="detail-label">Booking Total</span><span class="detail-value">${karaokePrice}</span></div>` : ''}
+        ${isKaraoke ? `<div class="detail-row"><span class="detail-label">Session</span><span class="detail-value">${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}</span></div>` : ''}
+        ${isKaraoke && karaokePrice ? `<div class="detail-row"><span class="detail-label">Booking Total</span><span class="detail-value">${karaokePrice}</span></div>` : ''}
         <div class="detail-row">
           <span class="detail-label">Occasion</span>
           <span class="detail-value">${escapeHtml(reservation.special_occasion || 'Casual Dining & Drinks')}</span>
@@ -135,7 +137,8 @@ export function generateConfirmationEmailText(reservation: ReservationRow): stri
     year: 'numeric'
   });
   const isKaraoke = reservation.seating_area === 'Karaoke Room';
-  const karaokePrice = reservation.total_price_pence == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(reservation.total_price_pence / 100);
+  const displayPricePence = getReservationDisplayPrice(reservation);
+  const karaokePrice = displayPricePence == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(displayPricePence / 100);
 
   return `
 AMICA SOHO · ${isKaraoke ? 'PRIVATE KARAOKE ROOM' : 'TABLE'} RESERVATION CONFIRMATION
@@ -149,7 +152,7 @@ Reference:    ${reservation.booking_id}
 Date:         ${formattedDate}
 Time:         ${reservation.time_slot}
 Party Size:   ${reservation.guests} ${reservation.guests === 1 ? 'Guest' : 'Guests'}
-${isKaraoke ? `Session:      ${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}\nTotal:        ${karaokePrice}\n` : ''}Occasion:     ${reservation.special_occasion || 'Casual Dining & Drinks'}
+${isKaraoke ? `Session:      ${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}\n` : ''}${isKaraoke && karaokePrice ? `Total:        ${karaokePrice}\n` : ''}Occasion:     ${reservation.special_occasion || 'Casual Dining & Drinks'}
 ${reservation.dietary_notes ? `Notes:        ${reservation.dietary_notes}\n` : ''}Venue:        AMICA SOHO, 23 Frith Street, Soho, London W1D 4RR
 Hours:        Wednesday to Saturday, 5:00 PM – 3:00 AM
 

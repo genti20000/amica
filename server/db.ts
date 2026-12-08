@@ -90,6 +90,11 @@ export async function getReservationById(bookingId: string): Promise<{ reservati
 const PLAN_B_PREFIX='LKC-PLANB-';
 export const PLAN_B_TTL_MS=12*60*1000;
 const isPlanB=(id:string)=>id.startsWith(PLAN_B_PREFIX);
+
+// Partner prices are needed for settlement, but should not appear in AMICA booking views.
+export function getReservationDisplayPrice(reservation: Pick<ReservationRow, 'booking_id' | 'total_price_pence'>): number | null {
+  return isPlanB(reservation.booking_id) ? null : reservation.total_price_pence;
+}
 function requirePlanB() {
   if (process.env.PLAN_B_ENABLED !== 'true') throw new BookingValidationError('PLAN B is disabled.');
 }
