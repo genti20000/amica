@@ -520,7 +520,24 @@ async function configureServer() {
       const stripeResponse=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/x-www-form-urlencoded'},body:params.toString()});
       const session=await stripeResponse.json().catch(()=>null);
       if (!stripeResponse.ok || !/^cs_live_[A-Za-z0-9]+$/.test(session?.id ?? '') || typeof session?.url !== 'string' || !session.url.startsWith('https://checkout.stripe.com/')) {
-        if (!stripeResponse.ok) console.error('Karaoke Stripe session creation failed:', stripeResponse.status, session?.error?.code ?? 'unknown');
+        const stripeError = session?.error;
+        const requestId = stripeResponse.headers.get('request-id');
+        // Stripe receives no guest details when an email address is omitted.
+        const message = !formData.email && stripeError?.type === 'invalid_request_error' && typeof stripeError.message === 'string'
+          ? stripeError.message
+            .replace(/\b(?:sk|rk|pk)_(?:live|test)_[\w-]+\b/g, '[redacted key]')
+            .replace(/\bAMICA-[0-9a-f-]{36}\b/gi, '[booking reference]')
+            .replace(/https?:\/\/[^\s]+/g, '[url]')
+            .slice(0, 300)
+          : undefined;
+        console.error('Karaoke Stripe session creation failed', {
+          status: stripeResponse.status,
+          requestId,
+          type: stripeError?.type,
+          code: stripeError?.code,
+          parameter: stripeError?.param,
+          message,
+        });
         throw new Error('Stripe checkout could not be created.');
       }
       try { await attachKaraokePaymentSession(created.booking_id,session.id); }
