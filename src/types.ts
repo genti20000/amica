@@ -52,8 +52,10 @@ export interface MockEmailNotification {
   contentHtml?: string;
 }
 
+export type KaraokeBookingSource = 'AMICA Soho' | 'London Karaoke Club';
+
 export interface BookingConfirmation {
-  source?: 'London Karaoke Club';
+  source?: KaraokeBookingSource;
   emailSent?: boolean;
   bookingId: string;
   formData: BookingFormData;

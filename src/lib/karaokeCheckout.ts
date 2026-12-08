@@ -35,8 +35,9 @@ export function karaokeAllowedByApproval(date: string, start: string, minutes: n
 export const KARAOKE_ONE_HOUR_PER_GUEST_PENCE = 1500;
 export const KARAOKE_TWO_HOURS_PER_GUEST_PENCE = 2300;
 export const KARAOKE_EXTRA_HOUR_PENCE = 9000;
+export const KARAOKE_MINIMUM_CHARGE_PENCE = 10000;
 
 export function karaokePrice(guests: number, hours: number): number {
   const perGuest = hours === 1 ? KARAOKE_ONE_HOUR_PER_GUEST_PENCE : KARAOKE_TWO_HOURS_PER_GUEST_PENCE;
-  return guests * perGuest + Math.max(0, hours - 2) * KARAOKE_EXTRA_HOUR_PENCE;
+  return Math.max(KARAOKE_MINIMUM_CHARGE_PENCE, guests * perGuest + Math.max(0, hours - 2) * KARAOKE_EXTRA_HOUR_PENCE);
 }

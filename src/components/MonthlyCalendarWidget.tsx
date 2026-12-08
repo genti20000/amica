@@ -390,12 +390,12 @@ export const MonthlyCalendarWidget: React.FC<MonthlyCalendarWidgetProps> = ({
                 ) : (
                   <div className="space-y-1.5 max-h-36 overflow-y-auto pt-1 divide-y divide-[#DFBE7B]/10">
                     {selectedDayInfo.dayBookings.map((b) => (
-                      <div key={b.bookingId} className="pt-1 flex items-center justify-between text-[11px]">
+                      <div key={b.bookingId} className={`pt-1 flex items-center justify-between text-[11px] ${b.source === 'London Karaoke Club' ? 'border-l-2 border-l-yellow-400 bg-yellow-950/50 pl-2' : ''}`}>
                         <div>
                           <span className="font-bold text-[#FDFBF7]">{b.formData.name}</span>
                           <span className="text-[#DFBE7B]/70 ml-2">({b.formData.guests} Pax · {b.formData.timeSlot.split('–')[0]})</span>
                         </div>
-                        <span className="text-[10px] font-mono text-emerald-400">{b.bookingId}</span>
+                        <span className="text-[10px] font-mono text-emerald-400">{b.source === 'London Karaoke Club' ? <span className="text-yellow-200">London Karaoke Club</span> : b.bookingId}</span>
                       </div>
                     ))}
                   </div>

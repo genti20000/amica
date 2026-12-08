@@ -49,7 +49,7 @@ export const saveAdminBooking = async (booking: BookingConfirmation): Promise<Bo
   const res = await fetch('/api/admin/bookings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ bookingId: booking.bookingId, formData: booking.formData })
+    body: JSON.stringify({ bookingId: booking.bookingId, formData: booking.formData, source: booking.source })
   });
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success || !json.booking) throw new Error(json?.error || 'The reservation could not be saved. Please try again.');

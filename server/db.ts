@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { KaraokeBookingSource } from '../src/types.js';
 import { decideHold, planBSumUpPaymentRef } from './planBHoldPolicy.mjs';
 import pg from 'pg';
 import { supabaseCa } from './supabaseCa.js';
@@ -28,6 +29,7 @@ export async function logAudit(bookingId: string, action: string, actor: string,
 export interface ReservationRow {
   id: number;
   booking_id: string;
+  booking_source?: KaraokeBookingSource | null;
   guest_name: string;
   email: string;
   phone: string;
@@ -91,9 +93,14 @@ const PLAN_B_PREFIX='LKC-PLANB-';
 export const PLAN_B_TTL_MS=12*60*1000;
 const isPlanB=(id:string)=>id.startsWith(PLAN_B_PREFIX);
 
+export function getKaraokeBookingSource(reservation: Pick<ReservationRow, 'booking_id' | 'seating_area' | 'booking_source'>): KaraokeBookingSource | undefined {
+  if (reservation.seating_area !== 'Karaoke Room') return undefined;
+  return isPlanB(reservation.booking_id) ? 'London Karaoke Club' : reservation.booking_source ?? 'AMICA Soho';
+}
+
 // Partner prices are needed for settlement, but should not appear in AMICA booking views.
-export function getReservationDisplayPrice(reservation: Pick<ReservationRow, 'booking_id' | 'total_price_pence'>): number | null {
-  return isPlanB(reservation.booking_id) ? null : reservation.total_price_pence;
+export function getReservationDisplayPrice(reservation: Pick<ReservationRow, 'booking_id' | 'seating_area' | 'booking_source' | 'total_price_pence'>): number | null {
+  return getKaraokeBookingSource(reservation) === 'London Karaoke Club' ? null : reservation.total_price_pence;
 }
 function requirePlanB() {
   if (process.env.PLAN_B_ENABLED !== 'true') throw new BookingValidationError('PLAN B is disabled.');
@@ -193,11 +200,12 @@ async function ensureReservationPricingColumns() {
       await db.query('ALTER TABLE public.reservations ADD COLUMN IF NOT EXISTS total_price_pence integer');
       await db.query("ALTER TABLE public.reservations ADD COLUMN IF NOT EXISTS payment_status varchar(20) NOT NULL DEFAULT 'unpaid'");
       await db.query('ALTER TABLE public.reservations ADD COLUMN IF NOT EXISTS payment_session_id text');
+      await db.query('ALTER TABLE public.reservations ADD COLUMN IF NOT EXISTS booking_source text');
     })().catch((error) => { pricingColumnsReady = undefined; throw error; });
   }
   await pricingColumnsReady;
 }
-export async function createReservation(data: { booking_id?: string; guest_name: string; email: string; phone: string; guests: number; reservation_date: string; time_slot: string; seating_area: string; special_occasion?: string; dietary_notes?: string; ip_address?: string; actor?: string; bypassCutoff?: boolean; duration_minutes?: number; total_price_pence?: number; statusOverride?: string; paymentStatus?: string }, internalPlanB=false): Promise<ReservationRow> {
+export async function createReservation(data: { booking_id?: string; booking_source?: KaraokeBookingSource; guest_name: string; email: string; phone: string; guests: number; reservation_date: string; time_slot: string; seating_area: string; special_occasion?: string; dietary_notes?: string; ip_address?: string; actor?: string; bypassCutoff?: boolean; duration_minutes?: number; total_price_pence?: number; statusOverride?: string; paymentStatus?: string }, internalPlanB=false): Promise<ReservationRow> {
   if (data.booking_id && isPlanB(data.booking_id) !== internalPlanB) throw new BookingValidationError('Invalid booking reference.');
   if (internalPlanB) requirePlanB();
   await ensureReservationPricingColumns();
@@ -240,7 +248,7 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     const status=data.statusOverride || (settings.auto_confirm==='false'?'Pending':'Confirmed');
     const paymentStatus=data.paymentStatus || 'unpaid';
     const id = data.booking_id || 'AMICA-'+randomUUID(); const now=new Date().toISOString();
-    const result = await client.query(`INSERT INTO reservations (booking_id, guest_name, email, phone, guests, reservation_date, time_slot, seating_area, special_occasion, dietary_notes, status, qr_code_value, ip_address, created_at, updated_at, duration_minutes, total_price_pence, payment_status, payment_session_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11,$12,$13,$13,$15,$16,$17,NULL) RETURNING *`,[id,data.guest_name.trim(),data.email.trim(),data.phone.trim(),data.guests,data.reservation_date,data.time_slot,data.seating_area,data.special_occasion||'',data.dietary_notes||'',`AMICA-SOHO-${id}`,data.ip_address||null,now,status,durationMinutes,data.total_price_pence??null,paymentStatus]);
+    const result = await client.query(`INSERT INTO reservations (booking_id, guest_name, email, phone, guests, reservation_date, time_slot, seating_area, special_occasion, dietary_notes, status, qr_code_value, ip_address, created_at, updated_at, duration_minutes, total_price_pence, payment_status, payment_session_id, booking_source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11,$12,$13,$13,$15,$16,$17,NULL,$18) RETURNING *`,[id,data.guest_name.trim(),data.email.trim(),data.phone.trim(),data.guests,data.reservation_date,data.time_slot,data.seating_area,data.special_occasion||'',data.dietary_notes||'',`AMICA-SOHO-${id}`,data.ip_address||null,now,status,durationMinutes,data.total_price_pence??null,paymentStatus,data.booking_source??null]);
     if (data.seating_area === 'Karaoke Room' && data.actor !== 'GUEST_KARAOKE_CHECKOUT') {
       await recordKaraokeApproval(client, id, { ...data, duration_minutes: durationMinutes });
     }

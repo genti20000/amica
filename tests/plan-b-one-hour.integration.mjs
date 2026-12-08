@@ -48,6 +48,9 @@ try {
     if (!String(url).startsWith('http://127.0.0.1:')) throw new Error('External requests are disabled in booking tests');
     return nativeFetch(url, options);
   };
+  const { karaokePrice } = await import('../src/lib/karaokeCheckout.ts');
+  assert.equal(karaokePrice(6, 1), 10000);
+  assert.equal(karaokePrice(8, 1), 12000);
   const database = await import('../server/db.ts');
   db = database.db;
   db.options.ssl = false;
@@ -150,11 +153,28 @@ try {
   assert.equal(list.data.find(row => row.bookingId === reservation.bookingId)?.source, 'London Karaoke Club');
   const audit = await fetchApi('/api/bookings/' + reservation.bookingId, { headers: admin }).then(r => r.json());
   assert.equal(JSON.parse(audit.auditLogs.find(row => row.action === 'KARAOKE_LATE_SESSION_APPROVED').details).reference, approval.reference);
-  const manual = (timeSlot) => send('/api/admin/bookings', { formData: {
+  const manual = (timeSlot, source, headers = admin) => send('/api/admin/bookings', { source, formData: {
     ...guest, timeSlot, durationHours: 1, seatingArea: 'Karaoke Room',
-  } }, admin);
+  } }, headers);
   assert.equal((await manual('02:00')).status, 400);
-  assert.equal((await manual('00:30')).status, 201);
+  assert.equal((await manual('17:00', 'London Karaoke Club', {})).status, 401);
+  assert.equal((await manual('17:00', 'Unrecognised source')).status, 400);
+  const directManual = await manual('00:30', 'AMICA Soho');
+  assert.equal(directManual.status, 201);
+  const directBooking = (await directManual.json()).booking;
+  assert.equal(directBooking.source, 'AMICA Soho');
+  assert.equal(directBooking.formData.totalPricePence, 12000);
+  const partnerManual = await manual('17:00', 'London Karaoke Club');
+  assert.equal(partnerManual.status, 201);
+  const partnerBooking = (await partnerManual.json()).booking;
+  assert.equal(partnerBooking.source, 'London Karaoke Club');
+  assert.equal(partnerBooking.formData.totalPricePence, undefined);
+  assert.equal((await manual('17:00', 'AMICA Soho')).status, 400);
+  assert.equal((await send('/api/bookings/' + partnerBooking.bookingId + '/status', { status: 'Cancelled' }, admin, 'PATCH')).status, 200);
+  const archived = await fetchApi('/api/bookings/' + partnerBooking.bookingId, { headers: admin }).then(r => r.json());
+  assert.equal(archived.booking.status, 'Cancelled');
+  assert.equal(archived.booking.source, 'London Karaoke Club');
+  assert.equal((await manual('17:00', 'AMICA Soho')).status, 201);
   assert.equal((await send(licencePath, { ...approval, authorisedUntil: '00:00' }, admin, 'PUT')).status, 400);
   assert.equal((await send('/api/system/settings', { settings: { karaoke_public_finish: '23:30' } }, admin)).status, 400);
   assert.equal((await send('/api/system/settings', { settings: { karaoke_public_finish: '22:00' } }, admin)).status, 200);

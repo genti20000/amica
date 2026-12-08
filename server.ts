@@ -14,6 +14,7 @@ import {
   BookingValidationError,
   getAllReservations,
   getReservationDisplayPrice,
+  getKaraokeBookingSource,
   getReservationById,
   getReservationByPaymentSession,
   changeKaraokePaymentState,
@@ -281,6 +282,10 @@ async function configureServer() {
         return res.status(400).json({ success: false, error: 'Choose a service date from today onwards.' });
       }
       const karaoke=formData.seatingArea==='Karaoke Room';
+      const source = req.body?.source;
+      if (source !== undefined && (!karaoke || (source !== 'AMICA Soho' && source !== 'London Karaoke Club'))) {
+        return res.status(400).json({ success: false, error: 'Choose a valid karaoke booking source.' });
+      }
       if (!karaoke && isSpecialOpeningDate(formData.date) &&
           serviceInstant(formData.date,formData.timeSlot)+7200000>serviceInstant(formData.date,'03:00')) {
         return res.status(400).json({success:false,error:'Choose a start time no later than 01:00 for this special opening.'});
@@ -303,12 +308,13 @@ async function configureServer() {
         special_occasion: formData.specialOccasion || 'Casual Dining & Drinks',
         dietary_notes: formData.dietaryNotes || '',
         ip_address: clientIp,
-        ...(karaoke ? {duration_minutes:hours*60,total_price_pence:karaokePrice(guests,hours),statusOverride:'Confirmed'} : {}),
+        ...(karaoke ? {duration_minutes:hours*60,booking_source:source,total_price_pence:source==='London Karaoke Club'?undefined:karaokePrice(guests,hours),statusOverride:'Confirmed'} : {}),
         actor: 'ADMIN_PORTAL',
         bypassCutoff: true
       });
       const booking = {
         bookingId: created.booking_id,
+        source: getKaraokeBookingSource(created),
         createdAt: created.created_at,
         status: created.status,
         qrCodeValue: created.qr_code_value,
@@ -319,7 +325,7 @@ async function configureServer() {
           guests: created.guests,
           date: created.reservation_date,
           timeSlot: created.time_slot,
-          durationHours:(created.duration_minutes||120)/60,totalPricePence:created.total_price_pence,
+          durationHours:(created.duration_minutes||120)/60,totalPricePence:getReservationDisplayPrice(created) ?? undefined,
           seatingArea: created.seating_area,
           dietaryNotes: created.dietary_notes || '',
           specialOccasion: created.special_occasion || 'Casual Dining & Drinks'
@@ -348,7 +354,7 @@ async function configureServer() {
       // Format to match BookingConfirmation interface
       const formatted = rows.map((r) => ({
         bookingId: r.booking_id,
-        ...(r.booking_id.startsWith('LKC-PLANB-') && { source: 'London Karaoke Club' }),
+        source: getKaraokeBookingSource(r),
         createdAt: r.created_at,
         status: r.status,
         qrCodeValue: r.qr_code_value,
@@ -438,7 +444,7 @@ async function configureServer() {
         success: true,
         booking: {
           bookingId: reservation.booking_id,
-          ...(reservation.booking_id.startsWith('LKC-PLANB-') && { source: 'London Karaoke Club' }),
+          source: getKaraokeBookingSource(reservation),
           createdAt: reservation.created_at,
           status: reservation.status,
           tableNumber: reservation.table_number,

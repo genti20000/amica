@@ -79,6 +79,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
   const [roomView,setRoomView]=useState(false);
   // Bookings state
   const [bookings, setBookings] = useState<BookingConfirmation[]>([]);
+  const [reservationRevision, setReservationRevision] = useState(0);
+  const visibleBookings = useMemo(() => bookings.filter(booking => booking.status !== 'Cancelled'), [bookings]);
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'tomorrow' | 'upcoming'>('all');
   const [serviceFilter, setServiceFilter] = useState<'all' | 'aperitivo' | 'dinner' | 'late-night'>('all');
@@ -167,6 +169,31 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     loadData().catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (activeAdminTab !== 'calendar' || roomView) return;
+    let active = true;
+    let refreshing = false;
+    const refreshBookings = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const latest = await fetchBookingsFromDb();
+        if (active) setBookings(latest);
+      } catch {
+        // Keep the last successful calendar visible if polling fails.
+      } finally {
+        refreshing = false;
+      }
+    };
+    const timer = window.setInterval(refreshBookings, 30000);
+    window.addEventListener('focus', refreshBookings);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshBookings);
+    };
+  }, [activeAdminTab, roomView, reservationRevision]);
+
   const handleRefresh = async () => {
     try {
     setIsRefreshing(true);
@@ -213,8 +240,11 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     const previousStatus = bookings.find((booking) => booking.bookingId === bookingId)?.status || 'Auto-Confirmed';
     const updated = await updateBookingStatus(bookingId, newStatus, 'MAÎTRE_D_ADMIN', `Status switched to ${newStatus}`);
     setBookings(updated);
+    setReservationRevision(current => current + 1);
     setUndoStatus({ bookingId, previousStatus, nextStatus: newStatus });
-    if (selectedBooking && selectedBooking.bookingId === bookingId) {
+    if (newStatus === 'Cancelled' && selectedBooking?.bookingId === bookingId) {
+      setSelectedBooking(null);
+    } else if (selectedBooking?.bookingId === bookingId) {
       setSelectedBooking({ ...selectedBooking, status: newStatus });
       const logs = await fetchBookingAuditLogs(bookingId);
       setAuditLogs(logs);
@@ -230,6 +260,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     try {
       const updated = await updateBookingStatus(action.bookingId, action.previousStatus, 'MAÎTRE_D_ADMIN', `Undid status change from ${action.nextStatus}`);
       setBookings(updated);
+      setReservationRevision(current => current + 1);
       if (selectedBooking?.bookingId === action.bookingId) {
         setSelectedBooking({ ...selectedBooking, status: action.previousStatus });
       }
@@ -245,6 +276,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
     if (window.confirm(`Are you sure you want to cancel reservation #${bookingId}? It will be logged in the database audit table.`)) {
       const updated = await deleteBooking(bookingId, 'MAÎTRE_D_ADMIN', 'Cancelled from admin dashboard');
       setBookings(updated);
+      setReservationRevision(current => current + 1);
       if (selectedBooking?.bookingId === bookingId) setSelectedBooking(null);
       showToast(`Reservation #${bookingId} cancelled and archived in database`);
     }
@@ -285,6 +317,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
     const saved = await saveAdminBooking(created);
     setBookings((current) => [saved, ...current.filter((booking) => booking.bookingId !== saved.bookingId)]);
+    setReservationRevision(current => current + 1);
     fetchDatabaseStatus().then(setDbStats).catch(() => {});
     setIsAddModalOpen(false);
     showToast(`Reservation #${bookingId} saved (${saved.status || 'Confirmed'}).`);
@@ -389,7 +422,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
   // Filtered list
   const filteredBookings = useMemo(() => {
-    return bookings.filter((b) => {
+    return visibleBookings.filter((b) => {
       const q = searchQuery.toLowerCase();
       const matchesSearch =
         !q ||
@@ -420,18 +453,18 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
 
       return true;
     });
-  }, [bookings, searchQuery, dateFilter, serviceFilter, paxFilter, todayStr, tomorrowStr]);
+  }, [visibleBookings, searchQuery, dateFilter, serviceFilter, paxFilter, todayStr, tomorrowStr]);
 
   // Statistics
   const stats = useMemo(() => {
-    const total = bookings.length;
-    const totalCovers = bookings.reduce((acc, b) => acc + (b.formData.guests || 0), 0);
-    const todayCovers = bookings
+    const total = visibleBookings.length;
+    const totalCovers = visibleBookings.reduce((acc, b) => acc + (b.formData.guests || 0), 0);
+    const todayCovers = visibleBookings
       .filter((b) => b.formData.date === todayStr)
       .reduce((acc, b) => acc + (b.formData.guests || 0), 0);
-    const largeParties = bookings.filter((b) => b.formData.guests >= 8).length;
+    const largeParties = visibleBookings.filter((b) => b.formData.guests >= 8).length;
     return { total, totalCovers, todayCovers, largeParties };
-  }, [bookings, todayStr]);
+  }, [visibleBookings, todayStr]);
 
   return (
     <div className="amica-admin min-h-screen bg-[#000000] text-[#FDFBF7] font-sans py-8 px-4 sm:px-6 lg:px-10 space-y-7">
@@ -523,7 +556,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
           <Calendar className="w-4 h-4" />
           <span>Reservations Run Sheet</span>
           <span className="px-1.5 py-0.2 rounded-full bg-black/40 text-[10px] font-mono">
-            {bookings.length}
+            {visibleBookings.length}
           </span>
         </button>
 
@@ -783,7 +816,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
             {/* Active Filter Summary Bar */}
             <div className="flex items-center justify-between text-[11px] text-[#DFBE7B]/70 font-sans border-t border-[#DFBE7B]/15 pt-2">
               <span>
-                Showing <strong>{filteredBookings.length}</strong> of {bookings.length} reservations
+                Showing <strong>{filteredBookings.length}</strong> of {visibleBookings.length} reservations
               </span>
               <button
                 onClick={handleResetData}
@@ -833,7 +866,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                             <div className="font-mono text-xs font-bold text-[#FFEAA7]">
                               {b.bookingId}
                             </div>
-                            {b.source && <span className="mt-1 mr-1 inline-flex rounded border border-violet-500/50 px-1.5 py-0.5 text-[10px] text-violet-200">{b.source}</span>}
+                            {b.source && <span className={`mt-1 mr-1 inline-flex rounded border px-1.5 py-0.5 text-[10px] ${b.source === 'London Karaoke Club' ? 'border-yellow-500/50 text-yellow-200' : 'border-violet-500/50 text-violet-200'}`}>{b.source}</span>}
                             {b.formData.seatingArea==='Karaoke Room'&&<span className="mt-1 mr-1 inline-flex rounded border border-violet-500/50 bg-violet-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">Karaoke room</span>}
                             <span className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded font-sans uppercase tracking-wider font-semibold mt-1 ${
                               status === 'Auto-Confirmed'
@@ -953,8 +986,8 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
       {activeAdminTab === 'calendar' && (
         <div className="max-w-7xl mx-auto space-y-6">
           <div role="group" aria-label="Calendar view" className="flex flex-wrap gap-2">{[['Venue calendar',false],['Private karaoke room',true]].map(([label,room])=><button key={String(label)} aria-pressed={roomView===room} className={`min-h-11 rounded-lg border px-4 ${room===true?(roomView?'bg-violet-600 border-violet-400 text-white':'bg-violet-950/40 border-violet-500/50 text-violet-200'):''} `} type="button" onClick={()=>setRoomView(room===true)}>{String(label)}</button>)}</div>
-          {roomView ? <KaraokeRoomCalendar onSelect={handleSelectBooking} onSaved={()=>{void loadData().catch(()=>{});}}/> : <AdminCalendarView
-            bookings={bookings}
+          {roomView ? <KaraokeRoomCalendar reservationRevision={reservationRevision} onSelect={handleSelectBooking} onSaved={()=>{void loadData().catch(()=>{});}}/> : <AdminCalendarView
+            bookings={visibleBookings}
             blockedDates={blockedDates}
             specialOpenings={specialOpenings}
             onSetSpecialOpening={async (date, open) => { setSpecialOpenings(await saveSpecialOpening(date, open)); }}
@@ -1004,7 +1037,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
             blockedDates={blockedDates}
             specialOpenings={specialOpenings ?? []}
             tableOpeningTimes={tableOpeningTimes ?? {}}
-            bookings={bookings}
+            bookings={visibleBookings}
             onBlockDate={(dateStr) => {
               openBlockModal(dateStr);
             }}
@@ -1501,6 +1534,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                     <div>
                       <span className="text-[10px] text-[#DFBE7B]/70 uppercase block">Seating Area</span>
                       <p className="text-sm font-bold text-[#FFEAA7] mt-0.5">{selectedBooking.formData.seatingArea}</p>
+                      {selectedBooking.source && <p className={selectedBooking.source === 'London Karaoke Club' ? 'mt-1 text-xs text-yellow-200' : 'mt-1 text-xs text-violet-200'}>{selectedBooking.source}</p>}
                     </div>
                     <div>
                       <span className="text-[10px] text-[#DFBE7B]/70 uppercase block">Date & Time</span>
