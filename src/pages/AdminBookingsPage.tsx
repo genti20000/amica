@@ -1,3 +1,4 @@
+import { KARAOKE_PUBLIC_FINISH_OPTIONS } from '../lib/karaokeCheckout';
 import { londonBookingBlockDates } from '../lib/tableBlocks.js';
 import { tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { validWindow } from '../lib/tableBlocks.js';
@@ -832,6 +833,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                             <div className="font-mono text-xs font-bold text-[#FFEAA7]">
                               {b.bookingId}
                             </div>
+                            {b.source && <span className="mt-1 mr-1 inline-flex rounded border border-violet-500/50 px-1.5 py-0.5 text-[10px] text-violet-200">{b.source}</span>}
                             {b.formData.seatingArea==='Karaoke Room'&&<span className="mt-1 mr-1 inline-flex rounded border border-violet-500/50 bg-violet-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">Karaoke room</span>}
                             <span className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded font-sans uppercase tracking-wider font-semibold mt-1 ${
                               status === 'Auto-Confirmed'
@@ -1160,6 +1162,18 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                   </select>
                 </div>
               </div>
+
+              <label className="block bg-[#140306] border border-[#DFBE7B]/30 rounded-lg p-4">
+                <span className="font-semibold text-[#FFEAA7] uppercase tracking-wider text-[11px] block mb-2">Public karaoke finish time</span>
+                <select
+                  value={systemSettings.karaoke_public_finish}
+                  onChange={e => setSystemSettings({ ...systemSettings, karaoke_public_finish: e.target.value })}
+                  className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs text-[#FDFBF7]"
+                >
+                  {KARAOKE_PUBLIC_FINISH_OPTIONS.map(time => <option key={time}>{time}</option>)}
+                </select>
+                <span className="block mt-2 text-xs text-[#DFBE7B]">Latest online session finish, London time.</span>
+              </label>
 
               {/* Min & Max Pax */}
               <div className="bg-[#140306] border border-[#DFBE7B]/30 rounded-lg p-4 space-y-3">

@@ -5,6 +5,7 @@ import { supabaseCa } from './supabaseCa.js';
 import { isSpecialOpeningDate, isTableServiceDate } from '../src/lib/specialOpening.js';
 import { initialTableOpeningTimes, openingTimePrefix, validOpeningTime, permittedTableStart, serviceSlotMinute } from '../src/lib/tableOpeningTimes.js';
 import { serviceInstant } from '../src/lib/serviceTime.js';
+import { KARAOKE_LATE_FINISH_OPTIONS, KARAOKE_SERVICE_CLOSE, KARAOKE_STARTS, karaokeAllowedByApproval, karaokeFinishesBy, karaokeNeedsLateApproval, karaokePublicFinish } from '../src/lib/karaokeCheckout.js';
 import { appliesToKaraoke, appliesToRestaurant, isFullDay, tableBlockClashes, karaokeBlockClashes as karaokeWindowClashes, validWindow } from '../src/lib/tableBlocks.js';
 import { fitsBookingCapacity, fitsKaraokeCapacity, occupyingStatuses } from '../src/lib/bookingCapacity.js';
 export class BookingValidationError extends Error { name = 'BookingValidationError'; }
@@ -106,6 +107,52 @@ export async function reapPlanBHolds() {
     await expirePlanBHolds(client);
   });
 }
+export const karaokeLicencePrefix = 'karaoke_licence:';
+type KaraokeLicenceApproval = { authorisedUntil: string; reference: string; approvedBy: string; recordedAt: string };
+type KaraokeSession = { reservation_date: string; time_slot: string; duration_minutes?: number };
+
+export async function getKaraokeLicence(date: string, client: pg.Pool | pg.PoolClient = db): Promise<KaraokeLicenceApproval | null> {
+  const result = await client.query('SELECT value FROM venue_settings WHERE key=$1', [karaokeLicencePrefix + date]);
+  return result.rows[0] ? JSON.parse(result.rows[0].value) : null;
+}
+
+export async function setKaraokeLicence(date: string, input: Omit<KaraokeLicenceApproval, 'recordedAt'>) {
+  const { authorisedUntil } = input;
+  if (!KARAOKE_LATE_FINISH_OPTIONS.includes(authorisedUntil) ||
+      typeof input.reference !== 'string' || !input.reference.trim() || input.reference.length > 250 ||
+      typeof input.approvedBy !== 'string' || !input.approvedBy.trim() || input.approvedBy.length > 80) {
+    throw new BookingValidationError('Enter the verified licensing reference, authorised finish time and approving manager.');
+  }
+  await ensureReservationPricingColumns();
+  return transaction(async client => {
+    await client.query('SELECT pg_advisory_xact_lock(230017)');
+    const active = await client.query(
+      "SELECT time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND seating_area='Karaoke Room' AND status=ANY($2::text[])",
+      [date, occupyingStatuses],
+    );
+    if (active.rows.some(row => !karaokeAllowedByApproval(date, row.time_slot, row.duration_minutes, authorisedUntil))) {
+      throw new BookingValidationError('An existing reservation ends after this time. Resolve it before shortening the authorisation.');
+    }
+    const approval = { authorisedUntil, reference: input.reference.trim(), approvedBy: input.approvedBy.trim(), recordedAt: new Date().toISOString() };
+    await client.query(
+      'INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',
+      [karaokeLicencePrefix + date, JSON.stringify(approval), approval.recordedAt],
+    );
+    await logAudit('SYSTEM_SETTINGS', 'KARAOKE_LICENCE_APPROVED', 'ADMIN_PORTAL', JSON.stringify({ date, ...approval }), client);
+    return approval;
+  });
+}
+
+async function recordKaraokeApproval(client: pg.PoolClient, id: string, session: KaraokeSession) {
+  const { reservation_date: date, time_slot: start, duration_minutes: minutes = 120 } = session;
+  if (!karaokeNeedsLateApproval(date, start, minutes)) return;
+  const approval = await getKaraokeLicence(date, client);
+  if (!approval || !karaokeAllowedByApproval(date, start, minutes, approval.authorisedUntil)) {
+    throw new BookingValidationError('Management must record verified licensing authorisation covering the full late-night session.');
+  }
+  await logAudit(id, 'KARAOKE_LATE_SESSION_APPROVED', 'ADMIN_PORTAL', JSON.stringify({ date, ...approval }), client);
+}
+
 const karaokeBlockClashes=(rows:any[],slot:string,hours:number)=>rows.some(r=>karaokeWindowClashes(r,slot,hours*60));
 export async function karaokeSlots(date:string,hours:number,staff=false):Promise<string[]> {
   if (![3,4,5,6].includes(new Date(date+'T12:00:00Z').getUTCDay())) return [];
@@ -116,10 +163,9 @@ export async function karaokeSlots(date:string,hours:number,staff=false):Promise
     db.query("SELECT is_full_day,start_time,end_time,to_jsonb(blocked_dates)->>'scope' AS scope FROM blocked_dates WHERE blocked_date=$1",[date]),getVenueSettings()
   ]);
   const cutoff=staff?0:Number(settings.cutoff_hours??1);
-  const close=serviceInstant(date,'03:00');
-  return Array.from({length:17},(_,i)=>String((17+Math.floor(i/2))%24).padStart(2,'0')+':'+(i%2?'30':'00')).filter(slot=>{
+  return KARAOKE_STARTS.filter(slot=>{
     const start=serviceInstant(date,slot);
-    return start>=Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000 && start+hours*3600000<=close && !karaokeBlockClashes(blocks.rows,slot,hours) && fitsKaraokeCapacity({reservation_date:date,time_slot:slot,guests:8,duration_minutes:hours*60},booked.rows);
+    return start>=Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000 && karaokeFinishesBy(date, slot, hours * 60, KARAOKE_SERVICE_CLOSE) && !karaokeBlockClashes(blocks.rows,slot,hours) && fitsKaraokeCapacity({reservation_date:date,time_slot:slot,guests:8,duration_minutes:hours*60},booked.rows);
   });
 }
 
@@ -180,11 +226,18 @@ export async function createReservation(data: { booking_id?: string; guest_name:
     if(data.seating_area!=='Karaoke Room' && (data.guests < Number(settings.min_pax||1) || data.guests > Number(settings.max_pax||20))) throw new BookingValidationError('Please choose a supported party size.');
     const durationMinutes = data.duration_minutes ?? 120;
     if (!Number.isInteger(durationMinutes) || durationMinutes < (data.seating_area === 'Karaoke Room' ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError(data.seating_area === 'Karaoke Room' ? 'Karaoke reservations must last at least one hour.' : 'Table reservations must last at least two hours.');
+    if (data.seating_area === 'Karaoke Room' && data.actor === 'GUEST_KARAOKE_CHECKOUT' &&
+        !karaokeFinishesBy(data.reservation_date, data.time_slot, durationMinutes, karaokePublicFinish(settings.karaoke_public_finish))) {
+      throw new BookingValidationError('This session finishes after online booking hours. Enquire with AMICA.');
+    }
     await assertCapacity(client, { ...data, duration_minutes: durationMinutes });
     const status=data.statusOverride || (settings.auto_confirm==='false'?'Pending':'Confirmed');
     const paymentStatus=data.paymentStatus || 'unpaid';
     const id = data.booking_id || 'AMICA-'+randomUUID(); const now=new Date().toISOString();
     const result = await client.query(`INSERT INTO reservations (booking_id, guest_name, email, phone, guests, reservation_date, time_slot, seating_area, special_occasion, dietary_notes, status, qr_code_value, ip_address, created_at, updated_at, duration_minutes, total_price_pence, payment_status, payment_session_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11,$12,$13,$13,$15,$16,$17,NULL) RETURNING *`,[id,data.guest_name.trim(),data.email.trim(),data.phone.trim(),data.guests,data.reservation_date,data.time_slot,data.seating_area,data.special_occasion||'',data.dietary_notes||'',`AMICA-SOHO-${id}`,data.ip_address||null,now,status,durationMinutes,data.total_price_pence??null,paymentStatus]);
+    if (data.seating_area === 'Karaoke Room' && data.actor !== 'GUEST_KARAOKE_CHECKOUT') {
+      await recordKaraokeApproval(client, id, { ...data, duration_minutes: durationMinutes });
+    }
     await logAudit(id,status==='Pending Payment'?'RESERVATION_PENDING_PAYMENT':status==='Pending'?'RESERVATION_PENDING':'RESERVATION_CONFIRMED',data.actor||'GUEST_WEB_BOOKING',status==='Pending Payment'?'Karaoke reservation is awaiting secure payment.':`Reservation saved for ${data.guests} guests.`,client);
     return result.rows[0];
   });
@@ -194,7 +247,7 @@ export async function createPlanBHold(input:{requestId:string;guest_name:string;
   requirePlanB();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.requestId)) throw new BookingValidationError('Invalid request ID.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Number.isFinite(Date.parse(input.date+'T12:00:00Z'))||new Date(input.date+'T12:00:00Z').toISOString().slice(0,10)!==input.date) throw new BookingValidationError('Invalid service date.');
-  if(!/^(?:(?:1[789]|2[0-3]):(?:00|30)|00:(?:00|30)|01:00)$/.test(input.slot)||![3,4,5,6].includes(new Date(input.date+'T12:00:00Z').getUTCDay())||!Number.isInteger(input.durationMinutes)||input.durationMinutes<60||input.durationMinutes>600||input.durationMinutes%60!==0||serviceInstant(input.date,input.slot)+input.durationMinutes*60000>serviceInstant(input.date,'03:00')) throw new BookingValidationError('Invalid karaoke service window.');
+  if(!KARAOKE_STARTS.includes(input.slot)||![3,4,5,6].includes(new Date(input.date+'T12:00:00Z').getUTCDay())||!Number.isInteger(input.durationMinutes)||input.durationMinutes<60||input.durationMinutes>600||input.durationMinutes%60!==0||serviceInstant(input.date,input.slot)+input.durationMinutes*60000>serviceInstant(input.date,'03:00')) throw new BookingValidationError('Invalid karaoke service window.');
   if(!Number.isInteger(input.guests)||input.guests<8||input.guests>15||!Number.isSafeInteger(input.amountPence)||input.amountPence<1||input.amountPence>1000000) throw new BookingValidationError('Invalid guest count or payment amount.');
   if(typeof input.guest_name!=='string'||!input.guest_name.trim()||input.guest_name.length>100||typeof input.phone!=='string'||!input.phone.trim()||input.phone.length>30||typeof input.email!=='string'||input.email.length>128) throw new BookingValidationError('Invalid contact details.');
   const reservation=await createReservation({booking_id:PLAN_B_PREFIX+input.requestId.toLowerCase(),guest_name:input.guest_name,email:input.email,phone:input.phone,guests:input.guests,reservation_date:input.date,time_slot:input.slot,duration_minutes:input.durationMinutes,total_price_pence:input.amountPence,seating_area:'Karaoke Room',special_occasion:'LKC PLAN B',actor:'LKC_INTEGRATION',statusOverride:'Pending Payment',paymentStatus:'pending'},true);
@@ -298,6 +351,9 @@ export async function updateReservationStatus(id: string, status: string, actor=
         if (!permittedTableStart(current.reservation_date,current.time_slot,await getTableOpeningTimes(client),!isSpecialOpeningDate(current.reservation_date))) throw new BookingValidationError('The reservation starts outside opening hours.');
       }
       await assertCapacity(client, current, id);
+      if (current.seating_area === 'Karaoke Room' && !occupyingStatuses.includes(current.status)) {
+        await recordKaraokeApproval(client, id, current);
+      }
     }
     const result = await client.query('UPDATE reservations SET status=$1, updated_at=$2 WHERE booking_id=$3 RETURNING *', [status,new Date().toISOString(),id]);
     await logAudit(id,'STATUS_CHANGED',actor,`${status}. ${notes}`,client);
@@ -395,7 +451,7 @@ export async function setTableOpeningTime(date:string,time:string) {
     await logAudit('SYSTEM_SETTINGS','TABLE_OPENING_TIME_UPDATED','ADMIN_PORTAL',date+' '+time,client);
   });
 }
-export async function getVenueSettings(): Promise<Record<string,string>> { return Object.fromEntries((await db.query('SELECT key,value FROM venue_settings WHERE NOT starts_with(key,$1) AND NOT starts_with(key,$2)', [specialOpeningPrefix,openingTimePrefix])).rows.map(r=>[r.key,r.value])); }
+export async function getVenueSettings(): Promise<Record<string,string>> { return Object.fromEntries((await db.query('SELECT key,value FROM venue_settings WHERE NOT starts_with(key,$1) AND NOT starts_with(key,$2) AND NOT starts_with(key,$3)', [specialOpeningPrefix,openingTimePrefix,karaokeLicencePrefix])).rows.map(r=>[r.key,r.value])); }
 export async function updateVenueSettingsBatch(settings: Record<string,string>, actor='ADMIN_PORTAL') {
-  await transaction(async client=>{for(const [key,value] of Object.entries(settings))await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',[key,String(value),new Date().toISOString()]);await logAudit('SYSTEM_SETTINGS','SETTINGS_UPDATED',actor,Object.keys(settings).join(', '),client);});return getVenueSettings();
+  await transaction(async client=>{await client.query('SELECT pg_advisory_xact_lock(230017)'); for(const [key,value] of Object.entries(settings))await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',[key,String(value),new Date().toISOString()]);await logAudit('SYSTEM_SETTINGS','SETTINGS_UPDATED',actor,Object.keys(settings).join(', '),client);});return getVenueSettings();
 }

@@ -133,6 +133,7 @@ export interface SystemSettings {
   min_pax: string;
   max_pax: string;
   cutoff_hours: string;
+  karaoke_public_finish: string;
   opening_time: string;
   closing_time: string;
   days_open: string;
@@ -147,11 +148,25 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   min_pax: '1',
   max_pax: '20',
   cutoff_hours: '1',
+  karaoke_public_finish: '23:00',
   opening_time: '17:00',
   closing_time: '03:00',
   days_open: 'Wednesday – Saturday (4 Days a Week)',
   announcement: 'Subterranean table reservations auto-confirmed instantly up to 1 hour before opening'
 };
+
+export interface KaraokeLicenceApproval {
+  authorisedUntil: string;
+  reference: string;
+  approvedBy: string;
+  recordedAt: string;
+}
+
+export const fetchKaraokeLicence = async (date: string, signal?: AbortSignal): Promise<KaraokeLicenceApproval | null> =>
+  (await api('/api/admin/karaoke/licensing/' + encodeURIComponent(date), { cache: 'no-store', signal })).approval;
+
+export const saveKaraokeLicence = async (date: string, approval: Omit<KaraokeLicenceApproval, 'recordedAt'>): Promise<KaraokeLicenceApproval> =>
+  (await api('/api/admin/karaoke/licensing/' + encodeURIComponent(date), writeOptions('PUT', approval))).approval;
 
 export const fetchSpecialOpenings = async (): Promise<string[]> => (await api('/api/system/special-openings')).dates;
 export const saveSpecialOpening = async (date: string, open: boolean): Promise<string[]> =>

@@ -1,49 +1,151 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
-import {readFile,appendFile,mkdtemp} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import { createHmac, randomUUID } from 'node:crypto';
+import { readFile, appendFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const fixture=process.env.TEST_EMBEDDED_POSTGRES_MODULE;
-if(!fixture)throw new Error('Provide a local embedded-postgres test module.');
-const {default:EmbeddedPostgres}=await import(fixture);
-const port=Number(process.env.TEST_POSTGRES_PORT||25445);
-const root=await mkdtemp(join(tmpdir(),'amica-plan-b-it-'));
-const pg=new EmbeddedPostgres({databaseDir:join(root,'db'),port,user:'postgres',password:'fixture-only',persistent:false,autoRehydrateSymlinks:true});
+const fixture = process.env.TEST_EMBEDDED_POSTGRES_MODULE;
+if (!fixture) throw new Error('Provide a local embedded-postgres test module.');
+const { default: EmbeddedPostgres } = await import(fixture);
+const port = Number(process.env.TEST_POSTGRES_PORT || 25445);
+const root = await mkdtemp(join(tmpdir(), 'amica-plan-b-it-'));
+const pg = new EmbeddedPostgres({
+  databaseDir: join(root, 'db'), port, user: 'postgres', password: 'fixture-only',
+  persistent: false, autoRehydrateSymlinks: true,
+});
 await pg.initialise();
-await appendFile(join(root,'db','postgresql.conf'),"\nunix_socket_directories = ''\n");
+await appendFile(join(root, 'db', 'postgresql.conf'), "\nunix_socket_directories = ''\n");
 await pg.start();
-let db;
+
+const planBSecret = 'fixture-only-plan-b-key-not-used-in-production';
+const webhookSecret = 'whsec_fixture';
+const nativeFetch = globalThis.fetch;
+let db, server;
+const stripeSessions = [];
 try {
-  const pre=pg.getPgClient();
-  await pre.connect();
-  await pre.query('CREATE ROLE anon; CREATE ROLE authenticated;');
-  await pre.query(await readFile(new URL('../supabase/migrations/20261008222905_amica_booking_schema.sql',import.meta.url),'utf8'));
-  await pre.query("ALTER TABLE blocked_dates ADD COLUMN scope text NOT NULL DEFAULT 'all';");
-  await pre.end();
-  Object.assign(process.env,{
-    POSTGRES_URL:'postgres://postgres:fixture-only@127.0.0.1:'+port+'/postgres',
-    PLAN_B_ENABLED:'true',NODE_ENV:'test'
+  const client = pg.getPgClient();
+  await client.connect();
+  await client.query('CREATE ROLE anon; CREATE ROLE authenticated;');
+  await client.query(await readFile(new URL('../supabase/migrations/20261008222905_amica_booking_schema.sql', import.meta.url), 'utf8'));
+  await client.query("ALTER TABLE blocked_dates ADD COLUMN scope text NOT NULL DEFAULT 'all';");
+  await client.end();
+  Object.assign(process.env, {
+    POSTGRES_URL: `postgres://postgres:fixture-only@127.0.0.1:${port}/postgres`,
+    PLAN_B_ENABLED: 'true', PLAN_B_SHARED_SECRET: planBSecret,
+    ADMIN_PASSWORD: 'fixture-admin', ADMIN_SESSION_SECRET: 'fixture-admin-session',
+    STRIPE_SECRET_KEY: 'sk_live_fixture', STRIPE_WEBHOOK_SECRET: webhookSecret,
+    NODE_ENV: 'test', VERCEL: '1',
   });
-  const mod=await import('../server/db.ts');
-  db=mod.db;
-  db.options.ssl=false;
-  const next=new Date(Date.now()+7*86400000);
-  while(next.getUTCDay()!==5)next.setUTCDate(next.getUTCDate()+1);
-  const date=next.toISOString().slice(0,10);
-  const input={requestId:randomUUID(),date,slot:'19:00',guests:10,durationMinutes:60,amountPence:16000,
-    guest_name:'Fixture Guest',email:'fixture@example.invalid',phone:'0000000000'};
-  assert.ok((await mod.karaokeSlots(date,1)).includes('19:00'));
-  const hold=await mod.createPlanBHold(input);
-  const {rows:[record]}=await db.query('SELECT duration_minutes,total_price_pence,status FROM reservations WHERE booking_id=$1',[hold.bookingId]);
-  assert.deepEqual(record,{duration_minutes:60,total_price_pence:16000,status:'Pending Payment'});
-  assert.equal((await mod.karaokeSlots(date,1)).includes('19:30'),false);
-  assert.ok((await mod.karaokeSlots(date,2)).includes('20:00'));
-  await assert.rejects(mod.createPlanBHold({...input,requestId:randomUUID(),slot:'19:30'}),/already reserved/);
-  await assert.rejects(mod.createReservation({guest_name:input.guest_name,email:input.email,phone:input.phone,guests:10,
-    reservation_date:date,time_slot:'21:00',seating_area:'Karaoke Room',duration_minutes:60}),/at least two hours/);
-  console.log('Passed: AMICA one-hour £160 hold, overlap protection, two-hour availability, no direct checkout change.');
+  globalThis.fetch = (url, options) => {
+    if (url === 'https://api.stripe.com/v1/checkout/sessions') {
+      const form = new URLSearchParams(options.body);
+      const id = 'cs_live_fixture' + (stripeSessions.length + 1);
+      stripeSessions.push({ id, amount: Number(form.get('line_items[0][price_data][unit_amount]')), bookingId: form.get('metadata[booking_id]') });
+      return Promise.resolve(Response.json({ id, url: 'https://checkout.stripe.com/c/pay/' + id }));
+    }
+    if (!String(url).startsWith('http://127.0.0.1:')) throw new Error('External requests are disabled in booking tests');
+    return nativeFetch(url, options);
+  };
+  const database = await import('../server/db.ts');
+  db = database.db;
+  db.options.ssl = false;
+  const { app } = await import('../server.ts');
+  server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const next = new Date(Date.now() + 7 * 86_400_000);
+  while (next.getUTCDay() !== 5) next.setUTCDate(next.getUTCDate() + 1);
+  const date = next.toISOString().slice(0, 10);
+  const fetchApi = (path, options) => fetch(base + path, options);
+  const send = (path, body, headers = {}, method = 'POST') => fetchApi(path, {
+    method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+  const bridge = (operation, body) => send('/api/internal/plan-b/' + operation, body, { Authorization: 'Bearer ' + planBSecret });
+  const guest = { name: 'Fixture Guest', phone: '0000000000', guests: 8, date };
+  const checkout = (timeSlot, durationHours, expectedTotalPence) =>
+    send('/api/bookings/karaoke/checkout', { formData: { ...guest, timeSlot, durationHours }, expectedTotalPence });
+
+  const availability = hours => fetchApi(`/api/karaoke/availability?date=${date}&hours=${hours}`).then(r => r.json());
+  const initial = await availability(2);
+  assert.equal(initial.checkoutSlots.at(-1), '21:00');
+  assert.equal((await availability(1)).checkoutSlots.at(-1), '22:00');
+  assert.equal((await checkout('21:30', 2, 18400)).status, 400);
+  assert.equal((await checkout('23:00', 1, 12000)).status, 400);
+  assert.equal((await checkout('18:00', 1, 1)).status, 409);
+  assert.equal(stripeSessions.length, 0);
+
+  assert.equal((await checkout('18:00', 1, 12000)).status, 201);
+  assert.equal((await checkout('21:00', 2, 18400)).status, 201);
+  assert.deepEqual(stripeSessions.map(session => session.amount), [12000, 18400]);
+  const session = stripeSessions[1];
+  const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: {
+    id: session.id, metadata: { booking_id: session.bookingId, booking_type: 'karaoke' },
+    payment_status: 'paid', amount_total: session.amount, currency: 'gbp',
+  } } });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = createHmac('sha256', webhookSecret).update(timestamp + '.' + body).digest('hex');
+  const settled = await fetchApi('/api/stripe/webhook', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body,
+  });
+  assert.equal(settled.status, 200);
+  const nativePayment = await fetchApi('/api/bookings/payment-status?session_id=' + session.id).then(r => r.json());
+  assert.equal(nativePayment.state, 'paid');
+
+  const hold = {
+    requestId: randomUUID(), date, slot: '23:30', guests: 10, durationMinutes: 60,
+    amountPence: 16000, guest_name: 'Fixture LKC Guest', email: '', phone: '0000000000',
+  };
+  assert.equal((await send('/api/internal/plan-b/availability', { date, guests: 10, hours: 1 })).status, 401);
+  assert.equal((await bridge('hold', { ...hold, slot: '22:00' })).status, 409);
+  assert.equal((await bridge('hold', hold)).status, 409);
+  const beforeApproval = await bridge('availability', { date, guests: 10, hours: 1 }).then(r => r.json());
+  assert.ok(beforeApproval.pendingApprovalSlots.includes('23:30'));
+  assert.ok(!beforeApproval.slots.includes('23:30'));
+
+  const licencePath = '/api/admin/karaoke/licensing/' + date;
+  const approval = { authorisedUntil: '02:30', reference: 'Fixture licensing authorisation', approvedBy: 'Fixture Manager' };
+  assert.equal((await send(licencePath, approval, {}, 'PUT')).status, 401);
+  const login = await send('/api/admin/login', { password: 'fixture-admin' });
+  assert.equal(login.status, 200);
+  const admin = { Cookie: login.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await send(licencePath, approval, admin, 'PUT')).status, 200);
+  const publicSettings = await fetchApi('/api/system/settings').then(r => r.json());
+  assert.ok(!Object.keys(publicSettings.settings).some(key => key.startsWith('karaoke_licence:')));
+  const approvedAvailability = await bridge('availability', { date, guests: 10, hours: 1 }).then(r => r.json());
+  assert.ok(approvedAvailability.slots.includes('23:30'));
+  assert.ok(approvedAvailability.pendingApprovalSlots.includes('02:00'));
+  assert.ok((await availability(1)).slots.every(slot => slot <= '22:00'));
+
+  const reserved = await bridge('hold', hold);
+  assert.equal(reserved.status, 200);
+  const reservation = await reserved.json();
+  assert.equal((await bridge('hold', { ...hold, requestId: randomUUID(), slot: '00:00' })).status, 409);
+  const checkoutId = randomUUID();
+  assert.equal((await bridge('bind', { bookingId: reservation.bookingId, checkoutId, checkoutExpiresAt: Date.now() + 60_000 })).status, 200);
+  const confirmation = await bridge('settle', { bookingId: reservation.bookingId, event: { type: 'paid', checkoutId, amount: 16000, currency: 'GBP' } });
+  assert.equal((await confirmation.json()).state, 'confirmed');
+
+  const list = await fetchApi('/api/bookings?date=' + date, { headers: admin }).then(r => r.json());
+  assert.equal(list.data.find(row => row.bookingId === reservation.bookingId)?.source, 'London Karaoke Club');
+  const audit = await fetchApi('/api/bookings/' + reservation.bookingId, { headers: admin }).then(r => r.json());
+  assert.equal(JSON.parse(audit.auditLogs.find(row => row.action === 'KARAOKE_LATE_SESSION_APPROVED').details).reference, approval.reference);
+  const manual = (timeSlot) => send('/api/admin/bookings', { formData: {
+    ...guest, timeSlot, durationHours: 1, seatingArea: 'Karaoke Room',
+  } }, admin);
+  assert.equal((await manual('02:00')).status, 400);
+  assert.equal((await manual('00:30')).status, 201);
+  assert.equal((await send(licencePath, { ...approval, authorisedUntil: '00:00' }, admin, 'PUT')).status, 400);
+  assert.equal((await send('/api/system/settings', { settings: { karaoke_public_finish: '23:30' } }, admin)).status, 400);
+  assert.equal((await send('/api/system/settings', { settings: { karaoke_public_finish: '22:00' } }, admin)).status, 200);
+  assert.equal((await availability(2)).publicFinish, '22:00');
+  assert.equal((await checkout('20:30', 2, 18400)).status, 400);
+  assert.equal((await database.getReservationByPaymentSession(session.id)).status, 'Confirmed');
+
+  console.log('Passed public Stripe quotes and signed settlement, cutoff enforcement, authenticated LKC late payment and source, licensing audits, staff booking, shared conflicts and reservation preservation.');
 } finally {
-  if(db)await db.end();
+  globalThis.fetch = nativeFetch;
+  if (server) await new Promise(resolve => server.close(resolve));
+  if (db) await db.end();
   await pg.stop();
 }

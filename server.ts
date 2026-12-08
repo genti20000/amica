@@ -33,12 +33,15 @@ import {
   getTableOpeningTimes,
   setTableOpeningTime,
   updateVenueSettingsBatch,
+  karaokeLicencePrefix,
+  getKaraokeLicence,
+  setKaraokeLicence,
   db
 } from './server/db.js';
 import { isSpecialOpeningDate, serviceWeekday } from './src/lib/specialOpening.js';
 import { openingTimePrefix, validOpeningTime, tableStartSlots } from './src/lib/tableOpeningTimes.js';
 import { serviceInstant } from './src/lib/serviceTime.js';
-import { KARAOKE_CHECKOUT_WINDOW_MINUTES, isKaraokeEnquiryStart, karaokePrice } from './src/lib/karaokeCheckout.js';
+import { KARAOKE_CHECKOUT_WINDOW_MINUTES, KARAOKE_PUBLIC_FINISH_OPTIONS, KARAOKE_STARTS, karaokeAllowedByApproval, karaokeFinishesBy, karaokePrice, karaokePublicFinish } from './src/lib/karaokeCheckout.js';
 import {
   sendReservationEmail,
   generateConfirmationEmailHtml,
@@ -83,8 +86,10 @@ async function configureServer() {
           if(process.env.PLAN_B_ENABLED!=='true')return res.status(503).json({error:'Integration disabled.'});
           const {date,hours,guests}=body;
           if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<1||hours>10||!Number.isInteger(guests)||guests<8||guests>15)return res.status(400).json({error:'Invalid availability request.'});
-          const slots=(await karaokeSlots(date,hours)).filter(slot=>serviceInstant(date,slot)>Date.now()+PLAN_B_TTL_MS);
-          return res.json({date,slots});
+          const [roomStarts, approval] = await Promise.all([karaokeSlots(date, hours), getKaraokeLicence(date)]);
+          const fullSlots = roomStarts.filter(slot => serviceInstant(date, slot) > Date.now() + PLAN_B_TTL_MS);
+          const slots = fullSlots.filter(slot => karaokeAllowedByApproval(date, slot, hours * 60, approval?.authorisedUntil));
+          return res.json({ date, slots, pendingApprovalSlots: fullSlots.filter(slot => !slots.includes(slot)) });
         }
         case 'hold':
           if(process.env.PLAN_B_ENABLED!=='true')return res.status(503).json({error:'Integration disabled.'});
@@ -342,6 +347,7 @@ async function configureServer() {
       // Format to match BookingConfirmation interface
       const formatted = rows.map((r) => ({
         bookingId: r.booking_id,
+        ...(r.booking_id.startsWith('LKC-PLANB-') && { source: 'London Karaoke Club' }),
         createdAt: r.created_at,
         status: r.status,
         qrCodeValue: r.qr_code_value,
@@ -374,15 +380,41 @@ async function configureServer() {
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date||!Number.isInteger(hours)||hours<1||hours>10)return res.status(400).json({error:'Invalid date or session length.'});
     try {
       const checkoutEnabled = Boolean(karaokeStripeKey());
-      const slots = await karaokeSlots(date, hours, req.path === '/api/admin/karaoke/availability');
-      const checkoutSlots = checkoutEnabled
-        ? slots.filter(slot => !isKaraokeEnquiryStart(slot) && hasKaraokeCheckoutTime(date, slot))
-        : [];
-      return res.json({ room: 'amica-frith-karaoke', date, hours, checkoutEnabled, slots, checkoutSlots });
+      const staff = req.path === '/api/admin/karaoke/availability';
+      const [roomStarts, settings] = await Promise.all([karaokeSlots(date, hours, staff), getVenueSettings()]);
+      const publicFinish = karaokePublicFinish(settings.karaoke_public_finish);
+      const publicSlots = roomStarts.filter(slot => karaokeFinishesBy(date, slot, hours * 60, publicFinish));
+      const checkoutSlots = checkoutEnabled ? publicSlots.filter(slot => hasKaraokeCheckoutTime(date, slot)) : [];
+      const slots = staff ? roomStarts : publicSlots;
+      return res.json({ room: 'amica-frith-karaoke', date, hours, publicFinish, checkoutEnabled, slots, checkoutSlots });
     } catch {
       return res.status(503).json({ error: 'Room availability unavailable.' });
     }
   });
+  app.get('/api/admin/karaoke/licensing/:date', async (req, res) => {
+    try {
+      return res.json({ approval: await getKaraokeLicence(req.params.date) });
+    } catch {
+      return res.status(503).json({ error: 'Licensing record unavailable.' });
+    }
+  });
+
+  app.put('/api/admin/karaoke/licensing/:date', async (req, res) => {
+    const { date } = req.params;
+    const serviceDate = new Date(date + 'T12:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(serviceDate.valueOf()) ||
+        serviceDate.toISOString().slice(0, 10) !== date || ![3, 4, 5, 6].includes(serviceDate.getUTCDay())) {
+      return res.status(400).json({ error: 'Choose a Wednesday to Saturday service date.' });
+    }
+    try {
+      const { authorisedUntil, reference, approvedBy } = req.body ?? {};
+      return res.json({ approval: await setKaraokeLicence(date, { authorisedUntil, reference, approvedBy }) });
+    } catch (error) {
+      const invalid = error instanceof BookingValidationError;
+      return res.status(invalid ? 400 : 503).json({ error: invalid ? error.message : 'Could not save the licensing authorisation.' });
+    }
+  });
+
   app.get('/api/bookings/payment-status', async (req,res) => {
     const sessionId=typeof req.query.session_id==='string'?req.query.session_id:'';
     if(!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId))return res.status(400).json({success:false,error:'Invalid checkout reference.'});
@@ -407,6 +439,7 @@ async function configureServer() {
         success: true,
         booking: {
           bookingId: reservation.booking_id,
+          ...(reservation.booking_id.startsWith('LKC-PLANB-') && { source: 'London Karaoke Club' }),
           createdAt: reservation.created_at,
           status: reservation.status,
           tableNumber: reservation.table_number,
@@ -434,9 +467,6 @@ async function configureServer() {
 
   app.post('/api/bookings/karaoke/checkout', async (req, res) => {
     const formData = req.body?.formData;
-    if (typeof formData?.timeSlot === 'string' && /^(?:2[0-3]|0[0-4]):(?:00|30)$/.test(formData.timeSlot) && isKaraokeEnquiryStart(formData.timeSlot)) {
-      return res.status(400).json({ success: false, error: 'For starts after 11pm, enquire with AMICA on WhatsApp or by email.' });
-    }
     const secret = karaokeStripeKey();
     if (!secret) return res.status(503).json({ success:false, error:'Secure online payment is not configured yet. Please contact AMICA SOHO to book.' });
     let bookingId = '';
@@ -446,8 +476,7 @@ async function configureServer() {
       const guests=Number(formData.guests),durationHours=Number(formData.durationHours ?? 2);
       if(!Number.isInteger(guests)||guests<8||guests>15) return res.status(400).json({success:false,error:'The karaoke room has an 8-guest minimum and a 15-guest maximum.'});
       if(!Number.isInteger(durationHours)||durationHours<1||durationHours>10) return res.status(400).json({success:false,error:'Choose a session of at least one whole hour.'});
-      const validSlots=['17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30','23:00','23:30','00:00','00:30','01:00'];
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(formData.date||'')||!validSlots.includes(formData.timeSlot)||
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(formData.date||'')||!KARAOKE_STARTS.includes(formData.timeSlot)||
         (formData.email && (typeof formData.email!=='string'||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)||formData.email.length>128))||
         formData.name.trim().length>100||formData.phone.trim().length>30||
         (formData.dietaryNotes && (typeof formData.dietaryNotes!=='string'||formData.dietaryNotes.length>2000)))
@@ -456,8 +485,11 @@ async function configureServer() {
       const todayLondon=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
       if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==formData.date||formData.date<todayLondon||![3,4,5,6].includes(date.getUTCDay()))
         return res.status(400).json({success:false,error:'Choose a Wednesday to Saturday service date from today onwards.'});
-      if(serviceInstant(formData.date,formData.timeSlot)+durationHours*3600000>serviceInstant(formData.date,'03:00'))
-        return res.status(400).json({success:false,error:'This session would run past 3:00 AM. Choose an earlier time or shorter session.'});
+      const settings = await getVenueSettings();
+      const finish = karaokePublicFinish(settings.karaoke_public_finish);
+      if (!karaokeFinishesBy(formData.date, formData.timeSlot, durationHours * 60, finish)) {
+        return res.status(400).json({ success: false, error: `Online sessions must finish by ${finish} London time. Choose an earlier start or enquire with AMICA.` });
+      }
       if (!hasKaraokeCheckoutTime(formData.date, formData.timeSlot)) {
         return res.status(400).json({ success: false, error: 'There is not enough time to complete payment before the session. Choose another start or enquire with AMICA.' });
       }
@@ -872,8 +904,11 @@ async function configureServer() {
   app.post('/api/system/settings', async (req, res) => {
     try {
       const { settings, actor } = req.body;
-      if (!settings || typeof settings !== 'object' || Object.keys(settings).some(key => key.startsWith(specialOpeningPrefix) || key.startsWith(openingTimePrefix))) {
+      if (!settings || typeof settings !== 'object' || Object.keys(settings).some(key => key.startsWith(specialOpeningPrefix) || key.startsWith(openingTimePrefix) || key.startsWith(karaokeLicencePrefix))) {
         return res.status(400).json({ success: false, error: 'Settings object is required' });
+      }
+      if ('karaoke_public_finish' in settings && !KARAOKE_PUBLIC_FINISH_OPTIONS.includes(settings.karaoke_public_finish)) {
+        return res.status(400).json({ success: false, error: 'Choose a karaoke finish time between 18:00 and 23:00.' });
       }
       const updated = await updateVenueSettingsBatch(settings, actor || 'MAÎTRE_D_ADMIN');
       res.json({ success: true, settings: updated });

@@ -53,6 +53,7 @@ export interface MockEmailNotification {
 }
 
 export interface BookingConfirmation {
+  source?: 'London Karaoke Club';
   emailSent?: boolean;
   bookingId: string;
   formData: BookingFormData;

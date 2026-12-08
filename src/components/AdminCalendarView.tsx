@@ -414,7 +414,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                           </div>
 
                           <div className="flex items-center justify-between text-[10px] text-[#DFBE7B]/80">
-                            <span className="truncate max-w-[130px]">{b.formData.seatingArea==='Karaoke Room'?'Karaoke room':b.formData.specialOccasion || 'Casual Dining'}</span>
+                            <span className="truncate max-w-[130px]">{b.source ?? (b.formData.seatingArea==='Karaoke Room'?'Karaoke room':b.formData.specialOccasion || 'Casual Dining')}</span>
                             <span className="text-emerald-400 font-semibold">{b.status || 'Confirmed'}</span>
                           </div>
 
@@ -515,6 +515,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
 
                         <div className="flex items-center justify-between text-[9px] text-[#DFBE7B]/80 font-sans">
                           <span>{b.formData.seatingArea==='Karaoke Room'?'Karaoke · ':''}{b.formData.guests} Guests</span>
+                          {b.source && <span className="text-violet-200">{b.source}</span>}
                           <span className="text-emerald-400">{b.status || 'Confirmed'}</span>
                         </div>
                       </div>

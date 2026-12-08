@@ -2,7 +2,10 @@ import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
 import {
-  isKaraokeEnquiryStart,
+  karaokeMaxHours,
+  karaokePublicFinish,
+  KARAOKE_SERVICE_CLOSE,
+  KARAOKE_STARTS,
   karaokePrice,
   KARAOKE_ONE_HOUR_PER_GUEST_PENCE,
   KARAOKE_TWO_HOURS_PER_GUEST_PENCE,
@@ -34,7 +37,6 @@ import {
   ShieldCheck
 } from 'lucide-react';
 
-const maxKaraokeDurationHours = (date: string, timeSlot: string) => Math.floor((serviceInstant(date, '03:00') - serviceInstant(date, timeSlot)) / 3600000);
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
 
 interface BookPageProps {
@@ -70,7 +72,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
 
-  const [room,setRoom]=useState<{key:string,slots:string[],checkoutSlots:string[],online:boolean}|null>(null);
+  const [room,setRoom]=useState<{key:string,slots:string[],checkoutSlots:string[],online:boolean,publicFinish:string}|null>(null);
   const [roomError,setRoomError]=useState(false);
   const roomKey=formData.date+':'+(formData.durationHours??2);
   useEffect(()=>{
@@ -79,25 +81,31 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     const check=async()=>{try{
       const r=await fetch('/api/karaoke/availability?date='+encodeURIComponent(formData.date)+'&hours='+(formData.durationHours??2),{cache:'no-store',signal:controller.signal});
       if(!r.ok) throw Error();const data=await r.json(); if(!Array.isArray(data.slots) || !Array.isArray(data.checkoutSlots))throw Error();
-      if(!controller.signal.aborted){setRoom({key:roomKey,slots:data.slots,checkoutSlots:data.checkoutSlots,online:data.checkoutEnabled===true});setRoomError(false);}
+      if(!controller.signal.aborted){setRoom({key:roomKey,slots:data.slots,checkoutSlots:data.checkoutSlots,online:data.checkoutEnabled===true,publicFinish:karaokePublicFinish(data.publicFinish)});setRoomError(false);}
     }catch{if(!controller.signal.aborted){setRoom(null);setRoomError(true);}}};
     setRoomError(false);void check();const timer=setInterval(check,30000);window.addEventListener('focus',check);
     return ()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',check);};
   },[isKaraokeBooking,roomKey]);
   const available=room?.key===roomKey?room.slots:null;
   const checkoutSlots = room?.key === roomKey ? room.checkoutSlots : null;
-  const lateKaraokeStart = isKaraokeBooking && isKaraokeEnquiryStart(formData.timeSlot);
-  const karaokeEnquiry = isKaraokeBooking && (lateKaraokeStart || roomError || (available !== null && !room?.online));
+  const publicFinish = room?.publicFinish ?? karaokePublicFinish(settings.karaoke_public_finish);
+  const latestTwoHourStart = isKaraokeBooking ? KARAOKE_STARTS.filter(slot => karaokeMaxHours(formData.date, slot, publicFinish) >= 2).at(-1) : undefined;
+  const maxPublicHours = isKaraokeBooking ? karaokeMaxHours(formData.date, formData.timeSlot, publicFinish) : 2;
+  const maxEnquiryHours = isKaraokeBooking ? karaokeMaxHours(formData.date, formData.timeSlot, KARAOKE_SERVICE_CLOSE) : 2;
+  const enquiryOnly = isKaraokeBooking && maxPublicHours === 0;
+  const karaokeEnquiry = isKaraokeBooking && (enquiryOnly || roomError || (available !== null && !room?.online));
   const roomUnavailable = isKaraokeBooking && !checkoutSlots?.includes(formData.timeSlot);
+  const [requestedEnquiryHours, setRequestedEnquiryHours] = useState<number | null>(null);
+  const enquiryHours = Math.min(requestedEnquiryHours ?? formData.durationHours ?? 2, maxEnquiryHours);
   const enquiryDetails = encodeURIComponent([
     'Private karaoke room enquiry',
     'Preferred service date: ' + formData.date,
     'Start (London time): ' + formData.timeSlot,
-    'Duration: ' + (formData.durationHours ?? 2) + ' hours',
+    `Duration: ${enquiryHours} ${enquiryHours === 1 ? 'hour' : 'hours'}`,
     'Guests: ' + formData.guests,
   ].join('\n'));
   // Custom Pop-Up Date Picker State
-  const maxDurationHours = useMemo(() => maxKaraokeDurationHours(formData.date, formData.timeSlot), [formData.date, formData.timeSlot]);
+  const maxDurationHours = enquiryOnly ? maxEnquiryHours : maxPublicHours;
   const karaokeHours = formData.durationHours ?? 2;
   const karaokeTotalPence = karaokePrice(formData.guests, karaokeHours);
   const guestRate = karaokeHours === 1 ? KARAOKE_ONE_HOUR_PER_GUEST_PENCE : KARAOKE_TWO_HOURS_PER_GUEST_PENCE;
@@ -188,12 +196,6 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   }, [relevantBlocks,formData.date,formData.timeSlot,formData.durationHours,isKaraokeBooking]);
   const isSelectedDateBlocked = Boolean(selectedDateBlock);
 
-  // Clean time slots - opening hours Wednesday to Saturday from 17:00 to 03:00
-  const allTimeSlots = [
-    '17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30',
-    '21:00', '21:30', '22:00', '22:30', '23:00', '23:30', '00:00', '00:30',
-    '01:00'
-  ];
   // Keep the current time only if it remains bookable. Never silently choose a different time.
   const cutoffHours = Number(settings.cutoff_hours ?? 1);
   const cutoffMs = (Number.isFinite(cutoffHours) && cutoffHours >= 0 ? cutoffHours : 1) * 3600000;
@@ -327,9 +329,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
           {isKaraokeBooking ? <>Karaoke Room Booking<span className="block mt-1 text-[10px] sm:text-xs font-sans font-medium tracking-[0.28em] text-[#E8CCA0]">AMICA SOHO</span></> : <>Reserve a Table at <span className="text-[#E8CCA0]">AMICA SOHO</span></>}
         </h1>
         <p className="text-xs text-[#DFBE7B]/85 font-sans">
-          Usually Wednesday – Saturday · 5:00 PM – 3:00 AM
+          {isKaraokeBooking ? `Wednesday – Saturday · Online sessions finish by ${publicFinish} London time` : 'Usually Wednesday – Saturday · 5:00 PM – 3:00 AM'}
         </p>
-        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 1-hour minimum</p>}
+        {isKaraokeBooking && <p className="text-sm text-[#FDFBF7]/80 font-sans">One private room · 8–15 guests · 1-hour minimum{latestTwoHourStart && ` · Latest 2-hour start ${latestTwoHourStart}`}</p>}
         {isKaraokeBooking && <a href="/?book=true" className="inline-flex min-h-10 items-center text-xs text-[#DFBE7B] underline underline-offset-4 hover:text-[#FFEAA7]">Looking for a table? Book here</a>}
 
         {savedPairingsCount > 0 && (
@@ -343,7 +345,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         <p role="status" className="rounded-lg border border-[#DFBE7B]/30 p-3 text-sm">
           {roomError ? 'Availability could not be loaded.' : checkoutSlots === null ? 'Checking the private room…' : !room?.online
             ? 'Online payment is currently unavailable.'
-            : checkoutSlots.length ? 'Book online for starts through 11pm (London time). For later starts, enquire with AMICA.'
+            : checkoutSlots.length ? `Book online for sessions finishing by ${publicFinish} London time.`
             : 'No online starts for this date and duration. Choose another date or a shorter session.'}
         </p>
       )}
@@ -581,15 +583,29 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 value={isKaraokeBooking ? formData.timeSlot : mainTimeUnavailable ? '' : formData.timeSlot}
                 disabled={!isKaraokeBooking && (!availabilityReady || mainAvailableSlots.length === 0)}
                 required
-                onChange={(e) => { const slot = e.target.value; if (!slot) return; setErrorMessage(null); setFormData({ ...formData, timeSlot: slot, durationHours: isKaraokeBooking ? Math.min(formData.durationHours ?? 2, maxKaraokeDurationHours(formData.date, slot)) : 2 }); }}
+                onChange={(e) => {
+                  const slot = e.target.value;
+                  if (!slot) return;
+                  setErrorMessage(null);
+                  const maxHours = isKaraokeBooking
+                    ? karaokeMaxHours(formData.date, slot, publicFinish) || karaokeMaxHours(formData.date, slot, KARAOKE_SERVICE_CLOSE)
+                    : 2;
+                  setFormData({ ...formData, timeSlot: slot, durationHours: Math.min(formData.durationHours ?? 2, maxHours) });
+                }}
                 className="w-full px-4 py-3 bg-[#0D0204] border border-[#DFBE7B]/40 hover:border-[#DFBE7B] rounded-lg text-sm sm:text-base text-[#FFEAA7] focus:outline-none focus:border-[#DFBE7B] font-['Cinzel',serif] font-semibold appearance-none cursor-pointer shadow-inner transition-all pr-10"
               >
                 {!isKaraokeBooking && <option value="" disabled>{!availabilityReady ? 'Checking availability…' : mainAvailableSlots.length ? 'Select an available time' : 'No times available'}</option>}
-                {(isKaraokeBooking ? allTimeSlots : mainAvailableSlots).map((slot) => (
-                  <option disabled={isKaraokeBooking && !isKaraokeEnquiryStart(slot) && !(room?.online ? checkoutSlots : available)?.includes(slot)} key={slot} value={slot} className="bg-[#120205] text-[#FFEAA7]">
-                    {slot}{isKaraokeBooking && (isKaraokeEnquiryStart(slot) ? ' — enquire' : checkoutSlots && room?.online && !checkoutSlots.includes(slot) ? ' — unavailable' : '')}
-                  </option>
-                ))}
+                {(isKaraokeBooking ? KARAOKE_STARTS : mainAvailableSlots).map((slot) => {
+                  const maxHours = isKaraokeBooking ? karaokeMaxHours(formData.date, slot, publicFinish) : 2;
+                  const isEnquiry = isKaraokeBooking && !maxHours;
+                  const shorterSession = isKaraokeBooking && maxHours > 0 && maxHours < karaokeHours;
+                  const unavailable = isKaraokeBooking && !isEnquiry && !shorterSession && !(room?.online ? checkoutSlots : available)?.includes(slot);
+                  return (
+                    <option disabled={unavailable} key={slot} value={slot} className="bg-[#120205] text-[#FFEAA7]">
+                      {slot}{isEnquiry ? ' — enquire' : unavailable && checkoutSlots ? ' — unavailable' : ''}
+                    </option>
+                  );
+                })}
               </select>
               <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#DFBE7B]">
                 <Clock className="w-4 h-4" />
@@ -774,15 +790,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
           </div>
           )}
 
-          {karaokeEnquiry ? (
-            <div className="space-y-3 rounded-lg border border-[#D4B887]/40 p-4 text-sm">
-              <p>{lateKaraokeStart ? 'For starts after 11pm (London time), enquire with AMICA.' : 'Contact AMICA to enquire about your chosen session.'} Your booking is confirmed when our team replies.</p>
-              <div className="flex flex-wrap gap-3">
-                <a className="inline-flex min-h-11 items-center rounded border border-[#D4B887]/60 px-3 text-[#FFEAA7]" href={'https://wa.me/447459959699?text=' + enquiryDetails} target="_blank" rel="noopener noreferrer">Enquire on WhatsApp</a>
-                <a className="inline-flex min-h-11 items-center rounded border border-[#D4B887]/60 px-3 text-[#FFEAA7]" href={'mailto:reservations@amicasoho.com?subject=Private%20karaoke%20room%20enquiry&body=' + enquiryDetails}>Email reservations</a>
-              </div>
-            </div>
-          ) : (
+          {!karaokeEnquiry && (
           <>
           <button
             type="submit"
@@ -821,6 +829,23 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         </div>
 
       </form>
+
+      {isKaraokeBooking && (
+        <section aria-labelledby="karaoke-late-enquiry" className="space-y-4 rounded-2xl border border-[#DFBE7B]/45 bg-gradient-to-br from-[#2B0D13] to-[#100407] p-5 sm:p-7">
+          <h2 id="karaoke-late-enquiry" className="font-['Cinzel',serif] text-lg text-[#FFEAA7] sm:text-xl">Looking for a late-night private event?</h2>
+          <p className="text-sm text-[#FDFBF7]/85">Contact our reservations team to discuss your requirements.</p>
+          <label className="block text-sm text-[#DFBE7B]">
+            Requested duration for your enquiry
+            <select value={enquiryHours} onChange={(e) => setRequestedEnquiryHours(Number(e.target.value))} className="mt-1 block min-h-11 w-full rounded border border-[#DFBE7B]/40 bg-[#100407] px-3 text-[#FDFBF7] sm:w-auto">
+              {Array.from({ length: maxEnquiryHours }, (_, i) => i + 1).map(hours => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
+            </select>
+          </label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <a className="inline-flex min-h-11 items-center justify-center rounded bg-[#DFBE7B] px-4 text-sm font-semibold text-[#120205]" href={'https://wa.me/447459959699?text=' + enquiryDetails} target="_blank" rel="noopener noreferrer">Enquire on WhatsApp</a>
+            <a className="inline-flex min-h-11 items-center justify-center rounded border border-[#D4B887]/60 px-4 text-sm text-[#FFEAA7]" href={'mailto:reservations@amicasoho.com?subject=Private%20karaoke%20room%20enquiry&body=' + enquiryDetails}>Email reservations</a>
+          </div>
+        </section>
+      )}
     </div>
   );
 };
