@@ -37,6 +37,8 @@ import {
   ShieldCheck
 } from 'lucide-react';
 
+const PRE_THEATRE_OCCASION = 'Pre-theatre dining';
+
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
 
 interface BookPageProps {
@@ -59,7 +61,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     email: '',
     phone: '',
     dietaryNotes: '',
-    specialOccasion: 'Casual Dining & Drinks'
+    specialOccasion: !isKaraokeBooking && new URLSearchParams(window.location.search).get('occasion') === 'pre-theatre'
+      ? PRE_THEATRE_OCCASION
+      : 'Casual Dining & Drinks'
   });
 
   const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);
@@ -737,6 +741,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 className="w-full px-3.5 py-2.5 bg-[#0D0204] border border-[#DFBE7B]/30 rounded-lg text-sm text-[#FDFBF7] focus:outline-none focus:border-[#DFBE7B] font-sans cursor-pointer"
               >
                 <option value="Casual Dining & Drinks" className="bg-[#120205] text-[#FFEAA7]">Casual Dining & Drinks</option>
+                <option value={PRE_THEATRE_OCCASION} className="bg-[#120205] text-[#FFEAA7]">{PRE_THEATRE_OCCASION}</option>
                 <option value="Birthday Celebration" className="bg-[#120205] text-[#FFEAA7]">Birthday Celebration</option>
                 <option value="Anniversary / Date Night" className="bg-[#120205] text-[#FFEAA7]">Anniversary / Date Night</option>
                 <option value="Group Celebration (Feasting)" className="bg-[#120205] text-[#FFEAA7]">Group Celebration / Party (1–20 Pax)</option>

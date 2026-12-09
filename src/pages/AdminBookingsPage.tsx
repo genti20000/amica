@@ -1892,6 +1892,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                   className="w-full py-2 px-3 bg-[#0A0103] border border-[#DFBE7B]/40 rounded text-xs text-[#FDFBF7]"
                 >
                   <option value="Casual Dining & Drinks">Casual Dining & Drinks</option>
+                  <option value="Pre-theatre dining">Pre-theatre dining</option>
                   <option value="Birthday Celebration">Birthday Celebration</option>
                   <option value="Anniversary / Date Night">Anniversary / Date Night</option>
                   <option value="Group Celebration (Feasting)">Group Celebration (Feasting)</option>
