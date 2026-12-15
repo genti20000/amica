@@ -57,7 +57,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     timeSlot: '19:00',
     guests: isKaraokeBooking ? 8 : 2,
     durationHours: 2,
-    seatingArea: isKaraokeBooking ? formData.seatingArea : 'Vault Dining',
+    seatingArea: isKaraokeBooking ? KARAOKE_ROOMS[0].id : 'Vault Dining',
     name: '',
     email: '',
     phone: '',
