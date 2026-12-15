@@ -1269,7 +1269,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                   </div>
                 </div>
                 <span className="text-[10px] text-[#DFBE7B]/60 block">
-                  5:00 PM – 3:00 AM (17:00 – 03:00), 7 days a week.
+                  Wednesday to Saturday, 5:00 PM – 3:00 AM (17:00 – 03:00).
                 </span>
               </div>
             </div>
@@ -1284,7 +1284,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                 value={systemSettings.announcement}
                 onChange={(e) => setSystemSettings({ ...systemSettings, announcement: e.target.value })}
                 className="w-full py-2.5 px-3.5 bg-[#0A0103] border border-[#DFBE7B]/40 rounded-lg text-xs text-[#FDFBF7] font-sans"
-                placeholder="e.g. 1 to 20 pax auto-confirmed · Open 7 days a week 5pm - 3am"
+                placeholder="e.g. 1 to 20 pax auto-confirmed · Open Wednesday to Saturday 5pm - 3am"
               />
               <p className="text-[10px] text-[#DFBE7B]/60 font-sans">
                 Displayed prominently to guests reserving tables online.
