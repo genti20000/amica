@@ -30,12 +30,28 @@ export function fitsBookingCapacity(candidate: Occupancy, existing: Occupancy[])
   return true;
 }
 
-// The venue has one karaoke room, reserved exclusively for the booked duration.
-export function fitsKaraokeCapacity(candidate: Occupancy, existing: Occupancy[]): boolean {
-  if (!Number.isInteger(candidate.guests) || candidate.guests < 8 || candidate.guests > 15) return false;
+// Two independent karaoke rooms. The original database identifier remains unchanged
+// so existing bookings and the LKC integration always continue to use Room 1.
+export const KARAOKE_ROOMS = [
+  { id: 'Karaoke Room', label: 'Karaoke Room 1', minGuests: 8, maxGuests: 15 },
+  { id: 'Karaoke Room 2', label: 'Karaoke Room 2', minGuests: 8, maxGuests: 20 },
+] as const;
+export function getKaraokeRoom(area: string | undefined | null) {
+  return KARAOKE_ROOMS.find(room => room.id === area);
+}
+export function isKaraokeRoom(area: string | undefined | null): boolean {
+  return Boolean(getKaraokeRoom(area));
+}
+
+type RoomOccupancy = Occupancy & { seating_area?: string };
+export function fitsKaraokeCapacity(candidate: RoomOccupancy, existing: RoomOccupancy[]): boolean {
+  const roomId = candidate.seating_area ?? 'Karaoke Room';
+  const room = getKaraokeRoom(roomId);
+  if (!room || !Number.isInteger(candidate.guests) || candidate.guests < room.minGuests || candidate.guests > room.maxGuests) return false;
   const start = serviceInstant(candidate.reservation_date, candidate.time_slot);
   const end = start + (candidate.duration_minutes ?? BOOKING_POLICY.minutes) * 60000;
-  return !existing.some((row) => {
+  return !existing.some(row => {
+    if ((row.seating_area ?? 'Karaoke Room') !== roomId) return false;
     const rowStart = serviceInstant(row.reservation_date, row.time_slot);
     const rowEnd = rowStart + (row.duration_minutes ?? BOOKING_POLICY.minutes) * 60000;
     return rowStart < end && rowEnd > start;
