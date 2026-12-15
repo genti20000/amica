@@ -156,6 +156,42 @@ export default function App() {
         />
       )}
 
+      {/* Temporary NYE ticket promotion; shown on both the public landing page and unlocked home. */}
+      {/* Automatically disappears after the 3am closing time on 1 January 2027 (UK winter time). */}
+      {(currentPage === 'coming-soon' || currentPage === 'home') &&
+        Date.now() < Date.parse('2027-01-01T03:00:00Z') && (
+          <aside
+            aria-label="New Year's Eve 2026 ticket announcement"
+            className="w-full border-y border-[#D4B887]/55 bg-gradient-to-r from-[#1B0810] via-[#35101D] to-[#1B0810] px-4 py-4 sm:px-8 sm:py-5"
+          >
+            <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-center md:flex-row md:gap-8 md:text-left">
+              <div className="min-w-0">
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.26em] text-[#D4B887]">
+                  ONE NIGHT ONLY · THURSDAY 31 DECEMBER · FROM 10PM
+                </p>
+                <h2 className="font-serif text-2xl font-light leading-tight text-[#FFF6E8] sm:text-3xl">
+                  New Year's Eve at AMICA Soho
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#F1E2CE] sm:text-sm">
+                  DJ all night · Bubbly reception · Midnight countdown · Karaoke singalong
+                </p>
+                <p className="mt-1 text-[11px] text-[#D4B887]">
+                  Early bird £20 + £2 booking fee · Over 21s
+                </p>
+              </div>
+              <a
+                href="https://www.fatsoma.com/e/rc2z5yck/new-year-s-eve-at-amica-soho-thursday-31-december-2026"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Get New Year's Eve tickets at AMICA Soho on Fatsoma (opens in a new tab)"
+                className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-sm border border-[#FFE7B6]/70 bg-[#D4B887] px-7 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#250A10] shadow-[0_4px_20px_rgba(0,0,0,0.3)] transition-colors hover:bg-[#FFE2A7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFE2A7] sm:w-auto"
+              >
+                GET NYE TICKETS <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </aside>
+        )}
+
       {/* Main Content Area */}
       <main className="w-full flex-1 bg-[#000000]">
         {currentPage === 'coming-soon' && (
