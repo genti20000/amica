@@ -33,8 +33,8 @@ export function fitsBookingCapacity(candidate: Occupancy, existing: Occupancy[])
 // Two independent karaoke rooms. The original database identifier remains unchanged
 // so existing bookings and the LKC integration always continue to use Room 1.
 export const KARAOKE_ROOMS = [
-  { id: 'Karaoke Room', label: 'Karaoke Room 1', minGuests: 8, maxGuests: 15 },
-  { id: 'Karaoke Room 2', label: 'Karaoke Room 2', minGuests: 8, maxGuests: 20 },
+  { id: 'Karaoke Room', label: 'Leo', minGuests: 8, maxGuests: 15 },
+  { id: 'Karaoke Room 2', label: 'Backstage', minGuests: 8, maxGuests: 20 },
 ] as const;
 export function getKaraokeRoom(area: string | undefined | null) {
   return KARAOKE_ROOMS.find(room => room.id === area);
