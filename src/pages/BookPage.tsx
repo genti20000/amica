@@ -1,5 +1,6 @@
 import { tableOpeningTime, tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { isTableServiceDate } from '../lib/specialOpening.js';
+import { KARAOKE_ROOMS, getKaraokeRoom } from '../lib/bookingCapacity.js';
 import { londonDate, nextDefaultServiceDate, serviceInstant } from '../lib/serviceTime';
 import {
   karaokeMaxHours,
@@ -56,7 +57,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     timeSlot: '19:00',
     guests: isKaraokeBooking ? 8 : 2,
     durationHours: 2,
-    seatingArea: isKaraokeBooking ? 'Karaoke Room' : 'Vault Dining',
+    seatingArea: isKaraokeBooking ? formData.seatingArea : 'Vault Dining',
     name: '',
     email: '',
     phone: '',
@@ -78,12 +79,13 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
   const [room,setRoom]=useState<{key:string,slots:string[],checkoutSlots:string[],online:boolean,publicFinish:string}|null>(null);
   const [roomError,setRoomError]=useState(false);
-  const roomKey=formData.date+':'+(formData.durationHours??2);
+  const roomKey=formData.date+':'+(formData.durationHours??2)+':'+formData.seatingArea;
+  const selectedKaraokeRoom = getKaraokeRoom(formData.seatingArea) ?? KARAOKE_ROOMS[0];
   useEffect(()=>{
     if(!isKaraokeBooking)return;
     const controller=new AbortController();
     const check=async()=>{try{
-      const r=await fetch('/api/karaoke/availability?date='+encodeURIComponent(formData.date)+'&hours='+(formData.durationHours??2),{cache:'no-store',signal:controller.signal});
+      const r=await fetch('/api/karaoke/availability?date='+encodeURIComponent(formData.date)+'&hours='+(formData.durationHours??2)+'&room='+encodeURIComponent(formData.seatingArea),{cache:'no-store',signal:controller.signal});
       if(!r.ok) throw Error();const data=await r.json(); if(!Array.isArray(data.slots) || !Array.isArray(data.checkoutSlots))throw Error();
       if(!controller.signal.aborted){setRoom({key:roomKey,slots:data.slots,checkoutSlots:data.checkoutSlots,online:data.checkoutEnabled===true,publicFinish:karaokePublicFinish(data.publicFinish)});setRoomError(false);}
     }catch{if(!controller.signal.aborted){setRoom(null);setRoomError(true);}}};
@@ -102,6 +104,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const enquiryHours = Math.min(requestedEnquiryHours ?? formData.durationHours ?? 2, maxEnquiryHours);
   const enquiryDetails = encodeURIComponent([
     'Private karaoke room enquiry',
+    'Room: ' + selectedKaraokeRoom.label,
     'Preferred service date: ' + formData.date,
     'Start (London time): ' + formData.timeSlot,
     `Duration: ${enquiryHours} ${enquiryHours === 1 ? 'hour' : 'hours'}`,
@@ -329,7 +332,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
       {/* Compact Header with H1 Fade-In */}
       <div className="text-center space-y-1">
         <h1 className={`text-[#FDFBF7] animate-hero-fade-in ${isKaraokeBooking ? 'font-sans text-2xl sm:text-4xl font-semibold tracking-tight' : "font-['Cinzel',serif] text-2xl sm:text-4xl tracking-wider font-light"}`}>
-          {isKaraokeBooking ? 'Karaoke Room Booking' : <>Reserve a Table at <span className="text-[#E8CCA0]">AMICA SOHO</span></>}
+          {isKaraokeBooking ? 'Private Karaoke Room Booking' : <>Reserve a Table at <span className="text-[#E8CCA0]">AMICA SOHO</span></>}
         </h1>
         {!isKaraokeBooking && <p className="text-xs text-[#DFBE7B]/85 font-sans">Usually Wednesday – Saturday · 5:00 PM – 3:00 AM</p>}
         {isKaraokeBooking && <a href="/?book=true" className="inline-flex min-h-10 items-center text-xs text-[#DFBE7B] underline underline-offset-4 hover:text-[#FFEAA7]">Looking for a table? Book here</a>}
@@ -354,6 +357,31 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         
         {/* Ambient Glow */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-[#DFBE7B]/5 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Room selection is before date/time, with independent live availability. */}
+        {isKaraokeBooking && (
+          <fieldset className="relative z-10 space-y-3">
+            <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#DFBE7B]">Choose your private room</legend>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {KARAOKE_ROOMS.map(roomOption => (
+                <button
+                  key={roomOption.id}
+                  type="button"
+                  aria-pressed={formData.seatingArea === roomOption.id}
+                  onClick={() => {
+                    setFormData(current => ({ ...current, seatingArea: roomOption.id, guests: Math.min(current.guests, roomOption.maxGuests) }));
+                    setRoom(null);
+                    setErrorMessage(null);
+                  }}
+                  className={`min-h-20 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DFBE7B] ${formData.seatingArea === roomOption.id ? 'border-[#DFBE7B] bg-[#42202A] shadow-[0_0_15px_rgba(223,190,123,0.15)]' : 'border-[#DFBE7B]/30 bg-[#100406] hover:border-[#DFBE7B]/75'}`}
+                >
+                  <span className="block text-base font-semibold text-[#FFEAA7]">{roomOption.label}</span>
+                  <span className="mt-1 block text-xs text-[#E5CEAC]">{roomOption.minGuests}–{roomOption.maxGuests} guests · Private hire</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         {/* Global Error Banner */}
         {errorMessage && (
@@ -639,7 +667,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 onChange={(e) => setFormData({ ...formData, guests: Number(e.target.value) })}
                 className="w-full px-4 py-3 bg-[#0D0204] border border-[#DFBE7B]/40 hover:border-[#DFBE7B] rounded-lg text-sm sm:text-base text-[#FFEAA7] focus:outline-none focus:border-[#DFBE7B] font-['Cinzel',serif] font-semibold appearance-none cursor-pointer shadow-inner transition-all pr-10"
               >
-                {Array.from({ length: isKaraokeBooking ? 8 : 20 }, (_, i) => i + (isKaraokeBooking ? 8 : 1)).map((num) => (
+                {Array.from({ length: isKaraokeBooking ? selectedKaraokeRoom.maxGuests - selectedKaraokeRoom.minGuests + 1 : 20 }, (_, i) => i + (isKaraokeBooking ? selectedKaraokeRoom.minGuests : 1)).map((num) => (
                   <option key={num} value={num} className="bg-[#120205] text-[#FFEAA7]">
                     {num} {num === 1 ? 'Guest' : 'Guests'}
                   </option>
@@ -779,6 +807,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   </span>
                   <p className="text-[#FDFBF7]/90 text-[11px]">
                     {formData.date} · {formData.timeSlot} · {formData.guests} {formData.guests === 1 ? 'Guest' : 'Guests'}
+                    {isKaraokeBooking && <> · {selectedKaraokeRoom.label}</>}
                     {isKaraokeBooking && <> · {karaokeHours} {karaokeHours === 1 ? 'hour' : 'hours'}</>}
                   </p>
                   {isKaraokeBooking && <>
