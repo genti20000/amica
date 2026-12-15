@@ -1,4 +1,5 @@
 import { eveningCovers } from '../lib/eveningCovers.js';
+import { isKaraokeRoom, getKaraokeRoom } from '../lib/bookingCapacity';
 import { tableOpeningTime, tableStartSlots, openingOptions, serviceSlotMinute } from '../lib/tableOpeningTimes.js';
 import React, { useState, useMemo } from 'react';
 import {
@@ -404,7 +405,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                         <div
                           key={b.bookingId}
                           onClick={() => onSelectBooking(b)}
-                          className={`rounded-lg p-2.5 transition-all cursor-pointer shadow-md space-y-1 border ${b.source === 'London Karaoke Club' ? 'bg-yellow-950/60 hover:bg-yellow-900/70 border-yellow-500/60 border-l-4 border-l-yellow-400' : b.formData.seatingArea==='Karaoke Room'?'bg-violet-950/60 hover:bg-violet-900/70 border-violet-500/50 border-l-4 border-l-violet-400':'bg-[#200A0E] hover:bg-[#2A080F] border-[#DFBE7B]/40 hover:border-[#DFBE7B]'}`}
+                          className={`rounded-lg p-2.5 transition-all cursor-pointer shadow-md space-y-1 border ${b.source === 'London Karaoke Club' ? 'bg-yellow-950/60 hover:bg-yellow-900/70 border-yellow-500/60 border-l-4 border-l-yellow-400' : isKaraokeRoom(b.formData.seatingArea)?'bg-violet-950/60 hover:bg-violet-900/70 border-violet-500/50 border-l-4 border-l-violet-400':'bg-[#200A0E] hover:bg-[#2A080F] border-[#DFBE7B]/40 hover:border-[#DFBE7B]'}`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-xs text-[#FDFBF7] truncate">{b.formData.name}</span>
@@ -414,7 +415,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                           </div>
 
                           <div className="flex items-center justify-between text-[10px] text-[#DFBE7B]/80">
-                            <span className="truncate max-w-[130px]">{b.source ?? (b.formData.seatingArea==='Karaoke Room'?'Karaoke room':b.formData.specialOccasion || 'Casual Dining')}</span>
+                            <span className="truncate max-w-[130px]">{b.source ?? (isKaraokeRoom(b.formData.seatingArea)?getKaraokeRoom(b.formData.seatingArea)?.label:b.formData.specialOccasion || 'Casual Dining')}</span>
                             <span className="text-emerald-400 font-semibold">{b.status || 'Confirmed'}</span>
                           </div>
 
@@ -502,7 +503,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                       <div
                         key={b.bookingId}
                         onClick={() => onSelectBooking(b)}
-                        className={`rounded-lg p-2 transition-all cursor-pointer shadow space-y-1 group border ${b.source === 'London Karaoke Club' ? 'bg-yellow-950/60 hover:bg-yellow-900/70 border-yellow-500/60 border-l-4 border-l-yellow-400' : b.formData.seatingArea==='Karaoke Room'?'bg-violet-950/60 hover:bg-violet-900/70 border-violet-500/50 border-l-4 border-l-violet-400':'bg-[#200A0E] hover:bg-[#2A080F] border-[#DFBE7B]/30 hover:border-[#DFBE7B]'}`}
+                        className={`rounded-lg p-2 transition-all cursor-pointer shadow space-y-1 group border ${b.source === 'London Karaoke Club' ? 'bg-yellow-950/60 hover:bg-yellow-900/70 border-yellow-500/60 border-l-4 border-l-yellow-400' : isKaraokeRoom(b.formData.seatingArea)?'bg-violet-950/60 hover:bg-violet-900/70 border-violet-500/50 border-l-4 border-l-violet-400':'bg-[#200A0E] hover:bg-[#2A080F] border-[#DFBE7B]/30 hover:border-[#DFBE7B]'}`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-[11px] text-[#FDFBF7] truncate group-hover:text-[#FFEAA7]">
@@ -514,7 +515,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
                         </div>
 
                         <div className="flex items-center justify-between text-[9px] text-[#DFBE7B]/80 font-sans">
-                          <span>{b.formData.seatingArea==='Karaoke Room'?'Karaoke · ':''}{b.formData.guests} Guests</span>
+                          <span>{isKaraokeRoom(b.formData.seatingArea)?`${getKaraokeRoom(b.formData.seatingArea)?.label} · `:''}{b.formData.guests} Guests</span>
                           {b.source && <span className={b.source === 'London Karaoke Club' ? 'text-yellow-200' : 'text-violet-200'}>{b.source}</span>}
                           <span className="text-emerald-400">{b.status || 'Confirmed'}</span>
                         </div>
@@ -575,7 +576,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({
               const block = blockedDates.find((b) => b.blocked_date === cell.dateStr);
               const cellBookings = bookings.filter((b) => b.formData.date === cell.dateStr);
               const lkcCount = cellBookings.filter(b => b.source === 'London Karaoke Club').length;
-              const karaokeCount = cellBookings.filter(b => b.formData.seatingArea === 'Karaoke Room').length - lkcCount;
+              const karaokeCount = cellBookings.filter(b => isKaraokeRoom(b.formData.seatingArea)).length - lkcCount;
               const cellCovers = cellBookings.reduce((acc, b) => acc + (b.formData.guests || 0), 0);
 
               return (
