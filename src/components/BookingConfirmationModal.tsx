@@ -12,6 +12,7 @@ import {
   Check
 } from 'lucide-react';
 import { BookingConfirmation } from '../types';
+import { isKaraokeRoom, getKaraokeRoom } from '../lib/bookingCapacity';
 
 interface BookingConfirmationModalProps {
   confirmation: BookingConfirmation | null;
@@ -24,7 +25,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   if (!confirmation) return null;
 
   const { bookingId, formData } = confirmation;
-  const isKaraokeBooking = formData.seatingArea === 'Karaoke Room';
+  const isKaraokeBooking = isKaraokeRoom(formData.seatingArea);
   const durationHours = formData.durationHours ?? 2;
   const durationLabel = `${durationHours} ${durationHours === 1 ? 'hour' : 'hours'}`;
   const totalPricePence = formData.totalPricePence ?? formData.guests * 1500 + Math.max(0, durationHours - 2) * 9000;
@@ -77,7 +78,7 @@ END:VCALENDAR`;
       `Date: ${formData.date}\n` +
       `Time: ${formData.timeSlot}\n` +
       `Party Size: ${formData.guests} Guests\n` +
-      (isKaraokeBooking ? `Session: ${durationLabel}\nTotal: £${(totalPricePence / 100).toFixed(2)}\n` : '') +
+      (isKaraokeBooking ? `Room: ${getKaraokeRoom(formData.seatingArea)?.label}\nSession: ${durationLabel}\nTotal: £${(totalPricePence / 100).toFixed(2)}\n` : '') +
       `Occasion: ${formData.specialOccasion || 'Casual Dining & Drinks'}\n` +
       `Venue: 23 Frith Street, Soho, London W1D 4RR\n` +
       `Hours: Wed–Sat, 5:00 PM – 3:00 AM`;
@@ -153,7 +154,7 @@ END:VCALENDAR`;
             </div>
           </div>
 
-          {isKaraokeBooking && <div className="flex items-center justify-between border-b border-[#DFBE7B]/20 pb-3 text-xs font-sans"><span className="text-[#DFBE7B]">Session · {durationLabel}</span><strong className="text-[#FFEAA7]">Paid · £{(totalPricePence / 100).toFixed(2)}</strong></div>}
+          {isKaraokeBooking && <div className="flex items-center justify-between border-b border-[#DFBE7B]/20 pb-3 text-xs font-sans"><span className="text-[#DFBE7B]">{getKaraokeRoom(formData.seatingArea)?.label} · {durationLabel}</span><strong className="text-[#FFEAA7]">Paid · £{(totalPricePence / 100).toFixed(2)}</strong></div>}
 
           <div className="space-y-1.5 text-xs text-[#FDFBF7]/80 font-sans">
             <div className="flex items-start gap-2">
