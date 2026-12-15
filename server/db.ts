@@ -8,7 +8,7 @@ import { initialTableOpeningTimes, openingTimePrefix, validOpeningTime, permitte
 import { serviceInstant } from '../src/lib/serviceTime.js';
 import { KARAOKE_LATE_FINISH_OPTIONS, KARAOKE_SERVICE_CLOSE, KARAOKE_STARTS, karaokeAllowedByApproval, karaokeFinishesBy, karaokeNeedsLateApproval, karaokePublicFinish } from '../src/lib/karaokeCheckout.js';
 import { appliesToKaraoke, appliesToRestaurant, isFullDay, tableBlockClashes, karaokeBlockClashes as karaokeWindowClashes, validWindow } from '../src/lib/tableBlocks.js';
-import { fitsBookingCapacity, fitsKaraokeCapacity, occupyingStatuses } from '../src/lib/bookingCapacity.js';
+import { fitsBookingCapacity, fitsKaraokeCapacity, getKaraokeRoom, isKaraokeRoom, occupyingStatuses } from '../src/lib/bookingCapacity.js';
 export class BookingValidationError extends Error { name = 'BookingValidationError'; }
 
 // Vercel Marketplace provides the Supabase transaction-pooler URL server-side.
@@ -94,7 +94,7 @@ export const PLAN_B_TTL_MS=12*60*1000;
 const isPlanB=(id:string)=>id.startsWith(PLAN_B_PREFIX);
 
 export function getKaraokeBookingSource(reservation: Pick<ReservationRow, 'booking_id' | 'seating_area' | 'booking_source'>): KaraokeBookingSource | undefined {
-  if (reservation.seating_area !== 'Karaoke Room') return undefined;
+  if (!isKaraokeRoom(reservation.seating_area)) return undefined;
   return isPlanB(reservation.booking_id) ? 'London Karaoke Club' : reservation.booking_source ?? 'AMICA Soho';
 }
 
@@ -140,7 +140,7 @@ export async function setKaraokeLicence(date: string, input: Omit<KaraokeLicence
     await client.query('SELECT pg_advisory_xact_lock(230017)');
     if (!(await acceptsServiceDate(client, date))) throw new BookingValidationError('Open this service date first.');
     const active = await client.query(
-      "SELECT time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND seating_area='Karaoke Room' AND status=ANY($2::text[])",
+      "SELECT time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND seating_area IN ('Karaoke Room', 'Karaoke Room 2') AND status=ANY($2::text[])",
       [date, occupyingStatuses],
     );
     if (active.rows.some(row => !karaokeAllowedByApproval(date, row.time_slot, row.duration_minutes, authorisedUntil))) {
@@ -167,18 +167,20 @@ async function recordKaraokeApproval(client: pg.PoolClient, id: string, session:
 }
 
 const karaokeBlockClashes=(rows:any[],slot:string,hours:number)=>rows.some(r=>karaokeWindowClashes(r,slot,hours*60));
-export async function karaokeSlots(date:string,hours:number,staff=false):Promise<string[]> {
+export async function karaokeSlots(date:string,hours:number,staff=false,roomId='Karaoke Room'):Promise<string[]> {
+  const room=getKaraokeRoom(roomId);
+  if(!room) throw new BookingValidationError('Unknown karaoke room.');
   if (!(await acceptsServiceDate(db, date))) return [];
   await ensureReservationPricingColumns();
   if(process.env.PLAN_B_ENABLED==='true') await reapPlanBHolds();
   const [booked,blocks,settings]=await Promise.all([
-    db.query('SELECT guests,reservation_date,time_slot,duration_minutes FROM reservations WHERE seating_area=$1 AND reservation_date=$2 AND status=ANY($3::text[])',['Karaoke Room',date,occupyingStatuses]),
+    db.query('SELECT guests,reservation_date,time_slot,duration_minutes,seating_area FROM reservations WHERE seating_area=$1 AND reservation_date=$2 AND status=ANY($3::text[])',[roomId,date,occupyingStatuses]),
     db.query("SELECT is_full_day,start_time,end_time,to_jsonb(blocked_dates)->>'scope' AS scope FROM blocked_dates WHERE blocked_date=$1",[date]),getVenueSettings()
   ]);
   const cutoff=staff?0:Number(settings.cutoff_hours??1);
   return KARAOKE_STARTS.filter(slot=>{
     const start=serviceInstant(date,slot);
-    return start>=Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000 && karaokeFinishesBy(date, slot, hours * 60, KARAOKE_SERVICE_CLOSE) && !karaokeBlockClashes(blocks.rows,slot,hours) && fitsKaraokeCapacity({reservation_date:date,time_slot:slot,guests:8,duration_minutes:hours*60},booked.rows);
+    return start>=Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000 && karaokeFinishesBy(date, slot, hours * 60, KARAOKE_SERVICE_CLOSE) && !karaokeBlockClashes(blocks.rows,slot,hours) && fitsKaraokeCapacity({reservation_date:date,time_slot:slot,guests:room.minGuests,duration_minutes:hours*60,seating_area:roomId},booked.rows);
   });
 }
 
@@ -186,8 +188,8 @@ async function assertCapacity(client: pg.PoolClient, candidate: Pick<Reservation
   const rows = await client.query(`SELECT guests, reservation_date, time_slot, seating_area, duration_minutes FROM reservations
     WHERE reservation_date BETWEEN (($1::date - 1)::text) AND (($1::date + 1)::text)
     AND status = ANY($2::text[]) AND booking_id <> $3`, [candidate.reservation_date, occupyingStatuses, excludeId]);
-  const isKaraoke = candidate.seating_area === 'Karaoke Room';
-  const relevant = rows.rows.filter((row) => (row.seating_area === 'Karaoke Room') === isKaraoke);
+  const isKaraoke = isKaraokeRoom(candidate.seating_area);
+  const relevant = rows.rows.filter(row => isKaraoke ? row.seating_area === candidate.seating_area : !isKaraokeRoom(row.seating_area));
   if(isKaraoke && karaokeBlockClashes((await client.query("SELECT is_full_day,start_time,end_time,to_jsonb(blocked_dates)->>'scope' AS scope FROM blocked_dates WHERE blocked_date=$1",[candidate.reservation_date])).rows,candidate.time_slot,(candidate.duration_minutes??120)/60)) throw new BookingValidationError('The room is blocked during this session.');
   if (isKaraoke && !fitsKaraokeCapacity(candidate, relevant)) throw new BookingValidationError('The karaoke room is already reserved during this session. Please choose another time.');
   if (!isKaraoke && !fitsBookingCapacity(candidate, relevant)) throw new BookingValidationError('There are not enough tables available for this two-hour reservation. Please choose another time or contact the venue.');
@@ -225,22 +227,22 @@ export async function createReservation(data: { booking_id?: string; booking_sou
     if (!(await acceptsServiceDate(client, data.reservation_date))) {
       throw new BookingValidationError('The venue is closed on the selected date.');
     }
-    if (data.seating_area !== 'Karaoke Room') {
+    if (!isKaraokeRoom(data.seating_area)) {
       const openings=await getTableOpeningTimes(client);
       const allowLegacyStaffLateSlots=Boolean(data.bypassCutoff) && !isSpecialOpeningDate(data.reservation_date);
       if (!permittedTableStart(data.reservation_date,data.time_slot,openings,allowLegacyStaffLateSlots)) {
         throw new BookingValidationError('Choose a table reservation within the opening hours for this date.');
       }
     }
-    const blocked = await isDateBlocked(data.reservation_date,data.time_slot,client,data.seating_area==='Karaoke Room',data.duration_minutes??120);
+    const blocked = await isDateBlocked(data.reservation_date,data.time_slot,client,isKaraokeRoom(data.seating_area),data.duration_minutes??120);
     if (blocked.blocked) throw new BookingValidationError('This service date or time is unavailable.');
     const settings=Object.fromEntries((await client.query('SELECT key,value FROM venue_settings')).rows.map(r=>[r.key,r.value]));
     const cutoff=Number(settings.cutoff_hours ?? 1);
     if (!data.bypassCutoff && serviceInstant(data.reservation_date,data.time_slot)<Date.now()+(Number.isFinite(cutoff)&&cutoff>=0?cutoff:1)*3600000) throw new BookingValidationError('Please choose a later reservation time. The booking cutoff has passed.');
-    if(data.seating_area!=='Karaoke Room' && (data.guests < Number(settings.min_pax||1) || data.guests > Number(settings.max_pax||20))) throw new BookingValidationError('Please choose a supported party size.');
+    if(!isKaraokeRoom(data.seating_area) && (data.guests < Number(settings.min_pax||1) || data.guests > Number(settings.max_pax||20))) throw new BookingValidationError('Please choose a supported party size.');
     const durationMinutes = data.duration_minutes ?? 120;
-    if (!Number.isInteger(durationMinutes) || durationMinutes < (data.seating_area === 'Karaoke Room' ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError(data.seating_area === 'Karaoke Room' ? 'Karaoke reservations must last at least one hour.' : 'Table reservations must last at least two hours.');
-    if (data.seating_area === 'Karaoke Room' && data.actor === 'GUEST_KARAOKE_CHECKOUT' &&
+    if (!Number.isInteger(durationMinutes) || durationMinutes < (isKaraokeRoom(data.seating_area) ? 60 : 120) || durationMinutes > 600 || durationMinutes % 60 !== 0) throw new BookingValidationError(isKaraokeRoom(data.seating_area) ? 'Karaoke reservations must last at least one hour.' : 'Table reservations must last at least two hours.');
+    if (isKaraokeRoom(data.seating_area) && data.actor === 'GUEST_KARAOKE_CHECKOUT' &&
         !karaokeFinishesBy(data.reservation_date, data.time_slot, durationMinutes, karaokePublicFinish(settings.karaoke_public_finish))) {
       throw new BookingValidationError('This session finishes after online booking hours. Enquire with AMICA.');
     }
@@ -249,7 +251,7 @@ export async function createReservation(data: { booking_id?: string; booking_sou
     const paymentStatus=data.paymentStatus || 'unpaid';
     const id = data.booking_id || 'AMICA-'+randomUUID(); const now=new Date().toISOString();
     const result = await client.query(`INSERT INTO reservations (booking_id, guest_name, email, phone, guests, reservation_date, time_slot, seating_area, special_occasion, dietary_notes, status, qr_code_value, ip_address, created_at, updated_at, duration_minutes, total_price_pence, payment_status, payment_session_id, booking_source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11,$12,$13,$13,$15,$16,$17,NULL,$18) RETURNING *`,[id,data.guest_name.trim(),data.email.trim(),data.phone.trim(),data.guests,data.reservation_date,data.time_slot,data.seating_area,data.special_occasion||'',data.dietary_notes||'',`AMICA-SOHO-${id}`,data.ip_address||null,now,status,durationMinutes,data.total_price_pence??null,paymentStatus,data.booking_source??null]);
-    if (data.seating_area === 'Karaoke Room' && data.actor !== 'GUEST_KARAOKE_CHECKOUT') {
+    if (isKaraokeRoom(data.seating_area) && data.actor !== 'GUEST_KARAOKE_CHECKOUT') {
       await recordKaraokeApproval(client, id, { ...data, duration_minutes: durationMinutes });
     }
     await logAudit(id,status==='Pending Payment'?'RESERVATION_PENDING_PAYMENT':status==='Pending'?'RESERVATION_PENDING':'RESERVATION_CONFIRMED',data.actor||'GUEST_WEB_BOOKING',status==='Pending Payment'?'Karaoke reservation is awaiting secure payment.':`Reservation saved for ${data.guests} guests.`,client);
@@ -361,11 +363,11 @@ export async function updateReservationStatus(id: string, status: string, actor=
           !(await acceptsServiceDate(client, current.reservation_date))) {
         throw new BookingValidationError('The venue is closed on the reservation date.');
       }
-      if (!occupyingStatuses.includes(current.status) && current.seating_area !== 'Karaoke Room' && current.reservation_date >= new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'})) {
+      if (!occupyingStatuses.includes(current.status) && !isKaraokeRoom(current.seating_area) && current.reservation_date >= new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'})) {
         if (!permittedTableStart(current.reservation_date,current.time_slot,await getTableOpeningTimes(client),!isSpecialOpeningDate(current.reservation_date))) throw new BookingValidationError('The reservation starts outside opening hours.');
       }
       await assertCapacity(client, current, id);
-      if (current.seating_area === 'Karaoke Room' && !occupyingStatuses.includes(current.status)) {
+      if (isKaraokeRoom(current.seating_area) && !occupyingStatuses.includes(current.status)) {
         await recordKaraokeApproval(client, id, current);
       }
     }
@@ -402,7 +404,7 @@ export async function addBlockedDate(data:{blocked_date:string;is_full_day:boole
     if (!['all','main','karaoke'].includes(scope)) throw new BookingValidationError('Invalid closure area.');
     const block={scope,is_full_day:data.is_full_day?1:0,start_time:data.start_time,end_time:data.end_time};
     const existing=await client.query('SELECT seating_area,time_slot,duration_minutes FROM reservations WHERE reservation_date=$1 AND status=$2',[data.blocked_date,'Pending Payment']);
-    if(existing.rows.some(row=>row.seating_area==='Karaoke Room' ? karaokeWindowClashes(block,row.time_slot,row.duration_minutes??120) : tableBlockClashes(block,row.time_slot,row.duration_minutes??120))) throw new BookingValidationError('A checkout is in progress for this area. Wait for it to finish, then try saving the block again.');
+    if(existing.rows.some(row=>isKaraokeRoom(row.seating_area) ? karaokeWindowClashes(block,row.time_slot,row.duration_minutes??120) : tableBlockClashes(block,row.time_slot,row.duration_minutes??120))) throw new BookingValidationError('A checkout is in progress for this area. Wait for it to finish, then try saving the block again.');
     const values=[data.blocked_date,data.is_full_day?1:0,data.is_full_day?null:data.start_time,data.is_full_day?null:data.end_time,data.reason,data.notes||null,new Date().toISOString(),scope];
     const r=await client.query('INSERT INTO blocked_dates (blocked_date,is_full_day,start_time,end_time,reason,notes,created_at,scope) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',values);
     await logAudit('SYSTEM_SETTINGS','BLOCKED_DATE_ADDED',data.actor||'ADMIN_PORTAL',data.blocked_date+' '+scope+(data.is_full_day?' full day':` ${data.start_time}–${data.end_time}`),client);
@@ -459,7 +461,7 @@ export async function setTableOpeningTime(date:string,time:string) {
     await client.query('SELECT pg_advisory_xact_lock(230017)');
     if (!(await acceptsServiceDate(client, date))) throw new BookingValidationError('Open this service date first.');
     if ((await isDateBlocked(date,undefined,client)).blocked) throw new BookingValidationError('Remove the full-day closure before changing opening hours.');
-    const rows=await client.query("SELECT time_slot FROM reservations WHERE reservation_date=$1 AND seating_area IS DISTINCT FROM 'Karaoke Room' AND status=ANY($2::text[])",[date,occupyingStatuses]);
+    const rows=await client.query("SELECT time_slot FROM reservations WHERE reservation_date=$1 AND seating_area NOT IN ('Karaoke Room','Karaoke Room 2') AND status=ANY($2::text[])",[date,occupyingStatuses]);
     if (rows.rows.some(row=>serviceMinutes(String(row.time_slot)) < serviceSlotMinute(time))) throw new BookingValidationError('An existing active reservation starts before the proposed opening time. Keep its current opening hours or resolve that booking first.');
     await client.query('INSERT INTO venue_settings (key,value,updated_at) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',[openingTimePrefix+date,time,new Date().toISOString()]);
     await logAudit('SYSTEM_SETTINGS','TABLE_OPENING_TIME_UPDATED','ADMIN_PORTAL',date+' '+time,client);
