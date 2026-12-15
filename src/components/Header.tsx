@@ -316,7 +316,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
                 <div>
                   <p className="text-[#FDFBF7] font-serif tracking-wider uppercase text-sm">Hours</p>
-                  <p className="text-[11px] text-gold-subtle">Mon – Sun: 17:00 – 03:00 (7 Days)</p>
+                  <p className="text-[11px] text-gold-subtle">Wed – Sat: 17:00 – 03:00</p>
                 </div>
               </div>
               <div className="pt-2 flex items-center gap-6 text-gold-amica">
