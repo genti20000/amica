@@ -375,7 +375,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onOpenQuiz }) =>
       {/* =========================================================================
           5. OPENING HOURS & FIND US ROW
           Matches mockup:
-          - Column 1: Opening Hours (7 days)
+          - Column 1: Opening Hours
           - Column 2: Find Us (23 Frith St, Soho + 4 contact icons + VIEW ON MAP)
           - Column 3: Dark Soho map with streets and gold location pin
          ========================================================================= */}
@@ -552,7 +552,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onOpenQuiz }) =>
                 Make a Reservation <span className="text-gold-amica mx-2 font-normal">—</span>
               </h3>
               <p className="text-[10px] text-gold-amica/80 tracking-wider uppercase font-sans mt-0.5">
-                1 to 20 Pax · Auto-Confirmed · 5pm – 3am (7 Days a Week)
+                1 to 20 Pax · Auto-Confirmed · Wednesday–Saturday, 5pm – 3am
               </p>
             </div>
 
