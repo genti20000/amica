@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { getReservationDisplayPrice, logAudit, ReservationRow } from './db.js';
+import { isKaraokeRoom, getKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 export interface EmailDispatchResult {
   success: boolean;
@@ -25,7 +26,7 @@ export function generateConfirmationEmailHtml(reservation: ReservationRow): stri
     month: 'long',
     year: 'numeric'
   });
-  const isKaraoke = reservation.seating_area === 'Karaoke Room';
+  const isKaraoke = isKaraokeRoom(reservation.seating_area);
   const displayPricePence = getReservationDisplayPrice(reservation);
   const karaokePrice = displayPricePence == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(displayPricePence / 100);
 
@@ -92,7 +93,7 @@ export function generateConfirmationEmailHtml(reservation: ReservationRow): stri
           <span class="detail-label">Party Size</span>
           <span class="detail-value">${reservation.guests} ${reservation.guests === 1 ? 'Guest' : 'Guests'}</span>
         </div>
-        ${isKaraoke ? `<div class="detail-row"><span class="detail-label">Session</span><span class="detail-value">${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}</span></div>` : ''}
+        ${isKaraoke ? `<div class="detail-row"><span class="detail-label">Room</span><span class="detail-value">${getKaraokeRoom(reservation.seating_area)?.label}</span></div><div class="detail-row"><span class="detail-label">Session</span><span class="detail-value">${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}</span></div>` : ''}
         ${isKaraoke && karaokePrice ? `<div class="detail-row"><span class="detail-label">Booking Total</span><span class="detail-value">${karaokePrice}</span></div>` : ''}
         <div class="detail-row">
           <span class="detail-label">Occasion</span>
@@ -136,7 +137,7 @@ export function generateConfirmationEmailText(reservation: ReservationRow): stri
     month: 'long',
     year: 'numeric'
   });
-  const isKaraoke = reservation.seating_area === 'Karaoke Room';
+  const isKaraoke = isKaraokeRoom(reservation.seating_area);
   const displayPricePence = getReservationDisplayPrice(reservation);
   const karaokePrice = displayPricePence == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(displayPricePence / 100);
 
@@ -152,7 +153,7 @@ Reference:    ${reservation.booking_id}
 Date:         ${formattedDate}
 Time:         ${reservation.time_slot}
 Party Size:   ${reservation.guests} ${reservation.guests === 1 ? 'Guest' : 'Guests'}
-${isKaraoke ? `Session:      ${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}\n` : ''}${isKaraoke && karaokePrice ? `Total:        ${karaokePrice}\n` : ''}Occasion:     ${reservation.special_occasion || 'Casual Dining & Drinks'}
+${isKaraoke ? `Room:         ${getKaraokeRoom(reservation.seating_area)?.label}\nSession:      ${(reservation.duration_minutes || 120) / 60} ${reservation.duration_minutes === 60 ? 'hour' : 'hours'}\n` : ''}${isKaraoke && karaokePrice ? `Total:        ${karaokePrice}\n` : ''}Occasion:     ${reservation.special_occasion || 'Casual Dining & Drinks'}
 ${reservation.dietary_notes ? `Notes:        ${reservation.dietary_notes}\n` : ''}Venue:        AMICA SOHO, 23 Frith Street, Soho, London W1D 4RR
 Hours:        Wednesday to Saturday, 5:00 PM – 3:00 AM
 
@@ -180,7 +181,7 @@ function escapeHtml(str: string): string {
 
 // Dispatches confirmation email using Resend, SendGrid, or SMTP, with simulated fallback
 export async function sendReservationEmail(reservation: ReservationRow): Promise<EmailDispatchResult> {
-  const subject = `AMICA SOHO · ${reservation.seating_area === 'Karaoke Room' ? 'Karaoke Room' : 'Table'} Reservation Confirmed (${reservation.booking_id})`;
+  const subject = `AMICA SOHO · ${isKaraokeRoom(reservation.seating_area) ? 'Karaoke Room' : 'Table'} Reservation Confirmed (${reservation.booking_id})`;
   const previewHtml = generateConfirmationEmailHtml(reservation);
   const textBody = generateConfirmationEmailText(reservation);
   const dispatchedAt = new Date().toISOString();
