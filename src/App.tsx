@@ -130,7 +130,7 @@ export default function App() {
     setIsLoginModalOpen(false);
     const target = postLoginTarget || 'home';
     setCurrentPage(target);
-    if (target === 'admin-bookings') showAdminWelcome();
+    if (target === 'admin-bookings') window.setTimeout(() => { if (window.location.pathname.replace(/\/$/, '') === '/admin' && sessionStorage.getItem('amica_unlocked') === 'true') showAdminWelcome(); }, 3000);
     setPostLoginTarget('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
