@@ -1,4 +1,5 @@
 import { KARAOKE_PUBLIC_FINISH_OPTIONS } from '../lib/karaokeCheckout';
+import { isKaraokeRoom, getKaraokeRoom } from '../lib/bookingCapacity';
 import { londonBookingBlockDates } from '../lib/tableBlocks.js';
 import { tableStartSlots } from '../lib/tableOpeningTimes.js';
 import { validWindow } from '../lib/tableBlocks.js';
@@ -859,7 +860,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                       return (
                         <tr
                           key={b.bookingId}
-                          className={`transition-colors group cursor-pointer ${b.formData.seatingArea==='Karaoke Room'?'bg-violet-950/40 hover:bg-violet-900/50':'hover:bg-[#200A0E]/60'}`}
+                          className={`transition-colors group cursor-pointer ${isKaraokeRoom(b.formData.seatingArea)?'bg-violet-950/40 hover:bg-violet-900/50':'hover:bg-[#200A0E]/60'}`}
                           onClick={() => handleSelectBooking(b)}
                         >
                           <td className="py-3.5 px-4">
@@ -867,7 +868,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                               {b.bookingId}
                             </div>
                             {b.source && <span className={`mt-1 mr-1 inline-flex rounded border px-1.5 py-0.5 text-[10px] ${b.source === 'London Karaoke Club' ? 'border-yellow-500/50 text-yellow-200' : 'border-violet-500/50 text-violet-200'}`}>{b.source}</span>}
-                            {b.formData.seatingArea==='Karaoke Room'&&<span className="mt-1 mr-1 inline-flex rounded border border-violet-500/50 bg-violet-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">Karaoke room</span>}
+                            {isKaraokeRoom(b.formData.seatingArea)&&<span className="mt-1 mr-1 inline-flex rounded border border-violet-500/50 bg-violet-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">{getKaraokeRoom(b.formData.seatingArea)?.label}</span>}
                             <span className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded font-sans uppercase tracking-wider font-semibold mt-1 ${
                               status === 'Auto-Confirmed'
                                 ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/40'
@@ -907,7 +908,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                               <Users className="w-3.5 h-3.5" />
                               <span>{b.formData.guests} Pax</span>
                             </div>
-                            {b.formData.guests >= 13 && b.formData.seatingArea!=='Karaoke Room' && (
+                            {b.formData.guests >= 13 && !isKaraokeRoom(b.formData.seatingArea) && (
                               <span className="text-[9px] text-[#DFBE7B] block mt-0.5 uppercase tracking-wider font-semibold">
                                 Vault Lounge
                               </span>
@@ -985,7 +986,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
          ========================================================================= */}
       {activeAdminTab === 'calendar' && (
         <div className="max-w-7xl mx-auto space-y-6">
-          <div role="group" aria-label="Calendar view" className="flex flex-wrap gap-2">{[['Venue calendar',false],['Private karaoke room',true]].map(([label,room])=><button key={String(label)} aria-pressed={roomView===room} className={`min-h-11 rounded-lg border px-4 ${room===true?(roomView?'bg-violet-600 border-violet-400 text-white':'bg-violet-950/40 border-violet-500/50 text-violet-200'):''} `} type="button" onClick={()=>setRoomView(room===true)}>{String(label)}</button>)}</div>
+          <div role="group" aria-label="Calendar view" className="flex flex-wrap gap-2">{[['Venue calendar',false],['Private karaoke rooms',true]].map(([label,room])=><button key={String(label)} aria-pressed={roomView===room} className={`min-h-11 rounded-lg border px-4 ${room===true?(roomView?'bg-violet-600 border-violet-400 text-white':'bg-violet-950/40 border-violet-500/50 text-violet-200'):''} `} type="button" onClick={()=>setRoomView(room===true)}>{String(label)}</button>)}</div>
           {roomView ? <KaraokeRoomCalendar reservationRevision={reservationRevision} onSelect={handleSelectBooking} onSaved={()=>{void loadData().catch(()=>{});}}/> : <AdminCalendarView
             bookings={visibleBookings}
             blockedDates={blockedDates}
@@ -1580,7 +1581,7 @@ export const AdminBookingsPage: React.FC<AdminBookingsPageProps> = ({ onNavigate
                     <p className="text-xs text-[#FDFBF7] mt-0.5">
                       <strong>Occasion:</strong> {selectedBooking.formData.specialOccasion}
                     </p>
-                    {selectedBooking.formData.durationHours && selectedBooking.formData.seatingArea === 'Karaoke Room' && (
+                    {selectedBooking.formData.durationHours && isKaraokeRoom(selectedBooking.formData.seatingArea) && (
                       <p className="text-xs text-[#DFBE7B] mt-0.5"><strong>Session:</strong> {selectedBooking.formData.durationHours} hours
                         {selectedBooking.formData.totalPricePence != null && <> · <strong>Total:</strong> {new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(selectedBooking.formData.totalPricePence / 100)}</>}
                       </p>
