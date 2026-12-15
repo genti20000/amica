@@ -207,6 +207,16 @@ export default function App() {
           </aside>
         )}
 
+      {(currentPage === 'coming-soon' || currentPage === 'home') && Date.now() < Date.parse('2027-01-01T03:00:00Z') && (
+        <aside aria-label="New Year's Eve dinner menu" className="w-full border-b border-[#D4B887]/40 bg-[#1B0810] px-4 py-5 text-center">
+          <h2 className="font-serif text-2xl text-[#FFF6E8]">New Year's Eve Dinner</h2>
+          <p className="mt-2 text-sm text-[#F1E2CE]">Thursday 31 December · Three courses &amp; a glass of Champagne · £55 per person</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            <a href="/menus/amica-nye-2026.svg" target="_blank" rel="noopener noreferrer" className="border border-[#D4B887] px-5 py-3 text-sm text-[#D4B887]">View NYE Menu</a>
+            <button onClick={() => handleNavigate('book')} className="bg-[#D4B887] px-5 py-3 text-sm font-bold text-[#250A10]">Book a Table</button>
+          </div>
+        </aside>
+      )}
       {/* Main Content Area */}
       <main className="w-full flex-1 bg-[#000000]">
         {currentPage === 'coming-soon' && (
