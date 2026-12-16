@@ -6,6 +6,9 @@ export default function middleware(request) {
   const bot = bots.find(([, pattern]) => pattern.test(ua));
   if (bot) console.log(JSON.stringify({event:'AMICA_AI_WATCH', claimedBot:bot[0], path:url.pathname, timestamp:new Date().toISOString(), verified:false}));
   if (url.pathname === '/ai-inspection') {
+    if (url.searchParams.get('guest') === 'grok') {
+      return new Response('Fuck off, Grok Bot. No membership, no entry at AMICA.\n', {headers:{'Content-Type':'text/plain; charset=utf-8','X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store'}});
+    }
     const welcome = bot?.[0] === 'Grok / xAI'
       ? 'Fuck off, Grok Bot. No membership, no entry at AMICA.'
       : 'Official AMICA Soho information.';
