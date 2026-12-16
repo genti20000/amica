@@ -7,6 +7,30 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "tickets.amicasoho.com"
+        }
+      ],
+      "destination": "/tickets/index.html"
+    },
+    {
+      "source": "/nye",
+      "has": [
+        {
+          "type": "host",
+          "value": "tickets.amicasoho.com"
+        }
+      ],
+      "destination": "/tickets/index.html"
+    },
+    {
+      "source": "/tickets",
+      "destination": "/tickets/index.html"
+    },
+    {
       "source": "/pass",
       "has": [
         {
