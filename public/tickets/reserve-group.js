@@ -15,6 +15,8 @@
    const q=Number(amount.value);
    output.textContent=q>0?'£'+(q*(dinner?55:20)).toFixed(2):'';
    submit.disabled=max===0;
+   if(!max && stock) set('No tickets are available for this option right now.');
+   else if(msg.textContent==='No tickets are available for this option right now.')set('');
  }
  async function api(path,data){
    const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});

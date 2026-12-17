@@ -92,6 +92,7 @@ export function installNyeTickets(app:Express) {
   app.get('/api/nye/availability',async(_req,res)=>{
     try{
       const a=(await db.query('select * from amica_tickets.allocation where event_key=$1',[event])).rows[0];
+      if(Date.now()<saleEnds && (a?.party_enabled||a?.dinner_enabled))await reconcileDue();
       res.json({available:Date.now()<saleEnds?stock(a,(await db.query(countSql,[event])).rows):{party:0,dinner:0},enabled:{party:Boolean(a?.party_enabled),dinner:Boolean(a?.dinner_enabled)}});
     }catch(e){replyError(res,e);}
   });
