@@ -25,7 +25,8 @@ async function stripe(path:string, body?:URLSearchParams, id?:string) {
   if(body) h['Content-Type']='application/x-www-form-urlencoded';
   if(id) h['Idempotency-Key']='amica-nye-2026-'+id;
   const r=await fetch('https://api.stripe.com/v1/checkout/sessions'+path,{method:body?'POST':'GET',headers:h,body:body?.toString(),signal:AbortSignal.timeout(8500)});
-  const data=await r.json().catch(()=>null) as Session|null;
+  const data=await r.json().catch(()=>null) as (Session & {error?:{type?:string;code?:string;param?:string}})|null;
+  if (!r.ok) console.error('AMICA NYE Stripe request rejected', {status:r.status, requestId:r.headers.get('request-id'), type:data?.error?.type, code:data?.error?.code, parameter:data?.error?.param});
   return {r,data};
 }
 const orderSql = 'select * from amica_tickets.orders where id=$1 and event_key=$2';
@@ -147,7 +148,7 @@ export function installNyeTickets(app:Express) {
           return res.json({url:origin+'/tickets/?order='+o.id});
         }
       }else{
-        const args = new URLSearchParams({mode:'payment','payment_method_types[0]':'card',
+        const args = new URLSearchParams({mode:'payment','allowed_payment_method_types[0]':'card',
           customer_email:o.email,'automatic_tax[enabled]':'false',
           success_url:origin+'/tickets/?order='+o.id,cancel_url:origin+'/tickets/?order='+o.id,
           expires_at:String(Math.floor(new Date(o.expires_at).getTime()/1000)),'line_items[0][quantity]':String(quantity),
