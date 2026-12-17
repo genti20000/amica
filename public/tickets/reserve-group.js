@@ -3,7 +3,7 @@
  if(!box)return;
  const form=box.querySelector('form'), msg=box.querySelector('[role="status"]'), fields=box.querySelector('[data-dinner]'), output=box.querySelector('output'), submit=form.querySelector('button');
  const mode=form.elements.kind, amount=form.elements.quantity;
- const order=new URLSearchParams(location.search).get('order');
+ const params=new URLSearchParams(location.search); const order=params.get('order'); const preferred=params.get('kind');
  let stock=null, key='', signature='';
  function set(text){msg.textContent=text;}
  function update(){
@@ -32,7 +32,9 @@
      if(!ep.party&&!ep.dinner&&!order) return;
      box.hidden=false;
      for(const o of mode.options)o.disabled=!ep[o.value];
-     if(mode.selectedOptions[0]?.disabled)mode.value=ep.party?'party':'dinner';
+     if(preferred==='dinner'&&ep.dinner)mode.value='dinner';
+     else if(mode.selectedOptions[0]?.disabled)mode.value=ep.party?'party':'dinner';
+     if(preferred==='dinner'&&!ep.dinner){const d=box.querySelector('[data-dinner-off]');if(d)d.hidden=false;}
      set('');update();
    }catch{if(order)set('We cannot check your order yet. Keep this link and try again.');}
  }

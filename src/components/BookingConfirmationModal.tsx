@@ -94,6 +94,12 @@ END:VCALENDAR`;
         {/* Top Metallic Border Decor */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#DFBE7B] via-[#C5A059] to-[#DFBE7B]" />
 
+        {!isKaraokeBooking && isConfirmed && formData.date === '2026-12-31' && formData.specialOccasion === "New Year's Eve Dinner" && (
+          <div className="mb-4 rounded-lg border border-[#DFBE7B]/40 p-3 text-sm">
+            <p>Table reserved. Your dinner tickets are not paid yet. Keep reference <strong>{bookingId}</strong>.</p>
+            <a href="/tickets?kind=dinner#amica-group-tickets" className="mt-2 inline-block font-bold text-[#FFE2A7] underline">Pay for NYE dinner tickets</a>
+          </div>
+        )}
         {/* Close Button */}
         <button
           onClick={onClose}

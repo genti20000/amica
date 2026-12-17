@@ -191,14 +191,14 @@ export default function App() {
                   DJ all night · Bubbly reception · Midnight countdown · Karaoke singalong
                 </p>
                 <p className="mt-1 text-[11px] text-[#D4B887]">
-                  Early bird £20 + £2 booking fee · Over 21s
+                  Early bird £20 · Over 21s
                 </p>
               </div>
               <a
-                href="https://www.fatsoma.com/e/rc2z5yck/new-year-s-eve-at-amica-soho-thursday-31-december-2026"
+                href="https://tickets.amicasoho.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Get New Year's Eve tickets at AMICA Soho on Fatsoma (opens in a new tab)"
+                aria-label="Get New Year's Eve tickets directly from AMICA Soho (opens in a new tab)"
                 className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-sm border border-[#FFE7B6]/70 bg-[#D4B887] px-7 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#250A10] shadow-[0_4px_20px_rgba(0,0,0,0.3)] transition-colors hover:bg-[#FFE2A7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFE2A7] sm:w-auto"
               >
                 GET NYE TICKETS <span aria-hidden="true">↗</span>
@@ -213,7 +213,7 @@ export default function App() {
           <p className="mt-2 text-sm text-[#F1E2CE]">Thursday 31 December · Three courses &amp; a glass of Champagne · £55 per person</p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             <a href="/menus/amica-nye-2026.svg" target="_blank" rel="noopener noreferrer" className="border border-[#D4B887] px-5 py-3 text-sm text-[#D4B887]">View NYE Menu</a>
-            <button onClick={() => handleNavigate('book')} className="bg-[#D4B887] px-5 py-3 text-sm font-bold text-[#250A10]">Book a Table</button>
+            <a href="/tickets?kind=dinner#amica-group-tickets" className="bg-[#D4B887] px-5 py-3 text-sm font-bold text-[#250A10]">Book NYE dinner</a>
           </div>
         </aside>
       )}

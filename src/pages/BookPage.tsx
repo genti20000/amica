@@ -39,6 +39,8 @@ import {
 } from 'lucide-react';
 
 const PRE_THEATRE_OCCASION = 'Pre-theatre dining';
+const NYE_DINNER_OCCASION = 'New Year\'s Eve Dinner';
+const NYE_DINNER_DATE = '2026-12-31';
 
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
 
@@ -51,9 +53,10 @@ interface BookPageProps {
 
 export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPairingsCount, isKaraokeBooking = false }) => {
   const todayStr = useMemo(() => londonDate(), []);
+  const isNyeDinner = !isKaraokeBooking && todayStr <= NYE_DINNER_DATE && new URLSearchParams(window.location.search).get('occasion') === 'nye';
 
   const [formData, setFormData] = useState<BookingFormData>({
-    date: nextDefaultServiceDate(),
+    date: isNyeDinner ? NYE_DINNER_DATE : nextDefaultServiceDate(),
     timeSlot: '19:00',
     guests: isKaraokeBooking ? 8 : 2,
     durationHours: 2,
@@ -62,10 +65,12 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     email: '',
     phone: '',
     dietaryNotes: '',
-    specialOccasion: !isKaraokeBooking && new URLSearchParams(window.location.search).get('occasion') === 'pre-theatre'
+    specialOccasion: isNyeDinner ? NYE_DINNER_OCCASION : !isKaraokeBooking && new URLSearchParams(window.location.search).get('occasion') === 'pre-theatre'
       ? PRE_THEATRE_OCCASION
       : 'Casual Dining & Drinks'
   });
+
+  const nyeDateSelected = isNyeDinner && formData.date === NYE_DINNER_DATE;
 
   const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);
   const [tableOpeningTimes,setTableOpeningTimes] = useState<Record<string,string>>({});
@@ -206,7 +211,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const cutoffHours = Number(settings.cutoff_hours ?? 1);
   const cutoffMs = (Number.isFinite(cutoffHours) && cutoffHours >= 0 ? cutoffHours : 1) * 3600000;
   const mainAvailableSlots = !isKaraokeBooking && availabilityReady && !isClosedDay
-    ? tableStartSlots(formData.date,tableOpeningTimes).filter(slot => !mainSlotBlock(formData.date, slot) &&
+    ? tableStartSlots(formData.date,tableOpeningTimes).filter(slot => (!nyeDateSelected || slot >= '17:00' && slot <= '21:30') && !mainSlotBlock(formData.date, slot) &&
         serviceInstant(formData.date, slot) >= availabilityNow + cutoffMs)
     : [];
   const mainTimeUnavailable = !isKaraokeBooking && !mainAvailableSlots.includes(formData.timeSlot);
@@ -724,14 +729,15 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
             <div>
               <label className="block text-xs font-sans text-[#DFBE7B] uppercase tracking-wider mb-1 font-semibold">
-                Email Address (optional)
+                {nyeDateSelected ? 'Email Address *' : 'Email Address (optional)'}
               </label>
               <input
                 type="email"
                 autoComplete="email"
                 name="email"
                 inputMode="email"
-                aria-label="Email address (optional)"
+                aria-label={nyeDateSelected ? 'Email address (required)' : 'Email address (optional)'}
+                required={nyeDateSelected}
                 placeholder="sofia@example.com"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -769,6 +775,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 className="w-full px-3.5 py-2.5 bg-[#0D0204] border border-[#DFBE7B]/30 rounded-lg text-sm text-[#FDFBF7] focus:outline-none focus:border-[#DFBE7B] font-sans cursor-pointer"
               >
                 <option value="Casual Dining & Drinks" className="bg-[#120205] text-[#FFEAA7]">Casual Dining & Drinks</option>
+                {nyeDateSelected && <option value={NYE_DINNER_OCCASION}>{NYE_DINNER_OCCASION}</option>}
                 <option value={PRE_THEATRE_OCCASION} className="bg-[#120205] text-[#FFEAA7]">{PRE_THEATRE_OCCASION}</option>
                 <option value="Birthday Celebration" className="bg-[#120205] text-[#FFEAA7]">Birthday Celebration</option>
                 <option value="Anniversary / Date Night" className="bg-[#120205] text-[#FFEAA7]">Anniversary / Date Night</option>

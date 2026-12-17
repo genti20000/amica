@@ -77,8 +77,12 @@ async function reconcileDue(){
 const countSql = "select kind,coalesce(sum(qty),0)::int n from amica_tickets.orders where event_key=$1 and state in ('creating','open','paid') group by kind";
 function stock(a:any, counts:Array<{kind:Kind;n:number}>){
   const used=Object.fromEntries(counts.map(x=>[x.kind,x.n]));
-  return {party:a?.party_enabled?Math.max(0,a.party_limit-a.legacy_party-(used.party||0)):0,
-    dinner:a?.dinner_enabled?Math.max(0,a.dinner_limit-a.legacy_dinner-(used.dinner||0)):0};
+  // Both ticket types include an admission. Dinner must never add seats on top of
+  // the existing direct event allowance, even when both options are selling.
+  const partyUsed=(a?.legacy_party||0)+(used.party||0), dinnerUsed=(a?.legacy_dinner||0)+(used.dinner||0);
+  const shared=Math.max(0,Math.min(50,a?.party_limit||0)-partyUsed-dinnerUsed);
+  return {party:a?.party_enabled?Math.min(shared,Math.max(0,a.party_limit-partyUsed)):0,
+    dinner:a?.dinner_enabled?Math.min(shared,Math.max(0,a.dinner_limit-dinnerUsed)):0};
 }
 function replyError(res:Response,e:unknown){
   if(e instanceof TicketIssue) return res.status(e.status).json({error:e.message});
