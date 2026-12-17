@@ -7,16 +7,6 @@
   ],
   "rewrites": [
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "tickets.amicasoho.com"
-        }
-      ],
-      "destination": "/tickets/index.html"
-    },
-    {
       "source": "/nye",
       "has": [
         {
@@ -381,6 +371,17 @@
   ],
   "installCommand": "npm ci",
   "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "tickets.amicasoho.com"
+        }
+      ],
+      "destination": "https://www.amicasoho.com/tickets",
+      "permanent": false
+    },
     {
       "source": "/",
       "has": [
