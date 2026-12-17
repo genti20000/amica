@@ -3,6 +3,7 @@ import express from 'express';
 import { planBSumUpPaymentRef } from './server/planBHoldPolicy.mjs';
 import { installMemberOperations } from './server/membershipOps.js';
 import { installJobsAdmin } from './server/jobsOps.js';
+import { installNyeTickets, settleNyeStripe } from './server/nyeTickets.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -141,8 +142,8 @@ async function configureServer() {
   });
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
-    const publicRead = req.method === 'GET' && ['/health', '/system/settings', '/system/special-openings', '/system/table-opening-times', '/system/blocked-dates', '/bookings/payment-status','/karaoke/availability'].includes(req.path);
-    const publicWrite = req.method === 'POST' && ['/bookings', '/bookings/karaoke/checkout', '/bookings/karaoke/cancel-checkout', '/stripe/webhook'].includes(req.path);
+    const publicRead = req.method === 'GET' && ['/health', '/system/settings', '/system/special-openings', '/system/table-opening-times', '/system/blocked-dates', '/bookings/payment-status','/karaoke/availability','/nye/availability'].includes(req.path);
+    const publicWrite = req.method === 'POST' && ['/bookings', '/bookings/karaoke/checkout', '/bookings/karaoke/cancel-checkout', '/stripe/webhook', '/nye/checkout', '/nye/order'].includes(req.path);
     if (publicRead || publicWrite) return next();
     const cookie = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('amica_admin='))?.slice(12) || '';
     const [expires, signature] = cookie.split('.');
@@ -570,6 +571,7 @@ async function configureServer() {
 
 
 
+  installNyeTickets(app);
   app.post('/api/stripe/webhook', async (req,res) => {
     const webhookSecret=process.env.STRIPE_WEBHOOK_SECRET?.trim();
     const rawBody=(req as any).rawBody as Buffer|undefined;
@@ -584,6 +586,12 @@ async function configureServer() {
       const valid=signatures.some(value=>{try{const candidate=Buffer.from(value,'hex');return candidate.length===expected.length&&timingSafeEqual(candidate,expected)}catch{return false}});
       if(!valid)return res.status(400).json({success:false,error:'Invalid webhook signature.'});
       const event=req.body;
+      if (['checkout.session.completed','checkout.session.expired'].includes(event?.type) &&
+          event.data?.object?.metadata?.booking_type==='amica_nye_ticket') {
+        await settleNyeStripe(event.data.object);
+        return res.json({received:true});
+      }
+
       if(event?.type==='checkout.session.completed') {
         const session=event.data?.object; const sessionId=String(session?.id||'');
         if(session?.metadata?.booking_type!=='karaoke')return res.json({received:true});
@@ -972,3 +980,4 @@ async function configureServer() {
 }
 await configureServer();
 export default app;
+

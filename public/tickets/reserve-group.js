@@ -1,0 +1,73 @@
+(() => {
+ const box=document.querySelector('#amica-group-tickets');
+ if(!box)return;
+ const form=box.querySelector('form'), msg=box.querySelector('[role="status"]'), fields=box.querySelector('[data-dinner]'), output=box.querySelector('output'), submit=form.querySelector('button');
+ const mode=form.elements.kind, amount=form.elements.quantity;
+ const order=new URLSearchParams(location.search).get('order');
+ let stock=null, key='', signature='';
+ function set(text){msg.textContent=text;}
+ function update(){
+   const dinner=mode.value==='dinner';
+   fields.hidden=!dinner;form.elements.bookingRef.required=dinner;
+   const max=Math.min(dinner?20:10,stock?.[mode.value]??0);
+   amount.max=String(Math.max(max,1));
+   if(max&&Number(amount.value)>max)amount.value=String(max);
+   const q=Number(amount.value);
+   output.textContent=q>0?'£'+(q*(dinner?55:20)).toFixed(2):'';
+   submit.disabled=max===0;
+ }
+ async function api(path,data){
+   const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+   const s=await r.json();if(!r.ok)throw Error(s.error||'Please try again.');return s;
+ }
+ async function refresh(){
+   try{
+     const a=await api('/api/nye/availability');
+     stock=a.available;
+     const ep=a.enabled||{};
+     const fallback=document.querySelector('[data-party-legacy]');
+     if(ep.party&&fallback) fallback.hidden=true;
+     if(!ep.party&&!ep.dinner&&!order) return;
+     box.hidden=false;
+     for(const o of mode.options)o.disabled=!ep[o.value];
+     if(mode.selectedOptions[0]?.disabled)mode.value=ep.party?'party':'dinner';
+     set('');update();
+   }catch{if(order)set('We cannot check your order yet. Keep this link and try again.');}
+ }
+ mode.addEventListener('change',update);amount.addEventListener('input',update);
+ form.addEventListener('submit',async(ev)=>{
+   ev.preventDefault();
+   const data={kind:mode.value,quantity:Number(amount.value),name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),bookingRef:fields.hidden?'':form.elements.bookingRef.value.trim()};
+   const fp=JSON.stringify(data);
+   if(fp!==signature){signature=fp;key=crypto.randomUUID();}
+   submit.disabled=true;set('Holding your tickets and opening Stripe…');
+   try{const a=await api('/api/nye/checkout',{...data,requestId:key}); location.assign(a.url);}
+   catch(e){set(e.message);update();}
+ });
+ async function showOrder(){
+   box.hidden=false;form.hidden=true;set('Checking your payment…');
+   for(let i=0;i<6;i++){
+     try{
+       const a=await api('/api/nye/order',{orderId:order});
+       if(a.state==='paid'){
+         set('Payment confirmed. Save this page or show each pass at the door.'+(a.tableTime?' Your table: '+a.tableTime+'.':''));
+         const list=box.querySelector('[data-passes]');
+         for(const [i,code] of a.passes.entries()){
+           const card=document.createElement('div');card.className='nye-pass';
+           const title=document.createElement('strong');title.textContent='AMICA '+a.kind+' ticket '+(i+1)+' of '+a.quantity;card.append(title);
+           if(typeof qrcode==='function'){
+             const qr=qrcode(0,'M');qr.addData(code);qr.make();const svg=qr.createSvgTag({cellSize:4,margin:12,scalable:true});
+             const doc=new DOMParser().parseFromString(svg,'image/svg+xml');card.append(document.importNode(doc.documentElement,true));
+           }
+           const label=document.createElement('code');label.textContent=code;card.append(label);list.append(card);
+         }
+         return;
+       }
+       if(a.state==='expired'){set('This checkout expired. No tickets were issued.');return;}
+     }catch(e){if(i===5){set(e.message);return;}}
+     await new Promise(r=>setTimeout(r,1400));
+   }
+   set('No payment confirmed yet. If you paid, keep this link and refresh in a moment. If you cancelled, start a new order after this hold expires.');
+ }
+ if(order)void showOrder();else void refresh();
+})();
