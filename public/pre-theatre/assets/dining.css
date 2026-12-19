@@ -1,0 +1,40 @@
+.dining {
+  display:grid;
+  grid-template-columns:46% 54%;
+  background:#180e0b;
+  color:#fff6e8;
+  align-items:center;
+}
+.dining-copy {padding:48px 2vw 48px 6vw}
+.dining .eyebrow, .dining h1 em, .course-cost b {color:#e6bb8d}
+.dining h1 {font:400 clamp(54px,6vw,106px)/1 Georgia,serif;letter-spacing:-.05em;margin:24px 0}
+.dining h1 em {display:block;font-weight:400}
+.dining h1+p {font:17px/1.6 Arial,sans-serif;max-width:40ch;color:#eadcd0}
+.course-cost {margin:24px 0 6px;font:20px/1.5 Georgia,serif}
+.dining small {color:#d6c4b7}
+.dining-links {display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
+.dining-links a {padding:16px 22px;border:1px solid #dbbb93;color:#fff5e5;font:bold 12px Arial;letter-spacing:.08em;text-transform:uppercase;text-decoration:none}
+.dining-links a:first-child,.dining-links a:hover {background:#e6c49c;color:#25130f}
+.plates {position:relative}
+.plates figure {margin:0}
+.plates img {width:100%;height:clamp(510px,46vw,760px);object-fit:cover;display:block}
+.plates figcaption {position:absolute;bottom:0;width:100%;padding:64px 128px 30px 5%;background:linear-gradient(transparent,#100907eb);color:white;font:italic 21px Georgia}
+.plate-controls {position:absolute;right:5%;bottom:18px}
+.plate-controls button {border:1px solid #e6c49c;background:#180e0baa;color:white;width:46px;height:46px;border-radius:50%;font-size:22px;cursor:pointer}
+.plate-controls button:hover {background:#70232b}
+#menus.section {padding-top:26px}
+#menus .menu-nav {margin-top:0}
+#menus details, #menus section {scroll-margin-top:105px}
+@media(max-width:800px){
+  .dining {grid-template-columns:100%}
+  .plates {grid-row:1}
+  .plates img {height:clamp(245px,70vw,410px)}
+  .plates figcaption {font-size:17px;padding-bottom:22px}
+  .plate-controls {bottom:10px}
+  .dining-copy {padding:26px 6vw 32px}
+  .dining h1 {font-size:clamp(42px,11vw,62px);margin:14px 0}
+  .dining h1+p {font-size:16px}
+  .course-cost {font-size:18px;margin-top:14px}
+  .dining-links {margin-top:20px;gap:8px}
+  .dining-links a {font-size:11px;padding:15px 10px;flex:auto;text-align:center}
+}
