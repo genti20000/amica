@@ -28,15 +28,25 @@
      stock=a.available;
      const ep=a.enabled||{};
      const fallback=document.querySelector('[data-party-legacy]');
-     if(ep.party&&fallback) fallback.hidden=true;
-     if(!ep.party&&!ep.dinner&&!order) return;
-     box.hidden=false;
+     const partyGroup=document.querySelector('[data-party-group]');
+     if(fallback)fallback.hidden=!!ep.party;
+     if(partyGroup)partyGroup.hidden=!ep.party;
+     if(!ep.party&&!ep.dinner&&!order){
+       if(preferred){box.hidden=false;form.hidden=true;set('Group ticket checkout is not currently available.');}
+       return;
+     }
+     box.hidden=!preferred&&!order;
      for(const o of mode.options)o.disabled=!ep[o.value];
      if(preferred==='dinner'&&ep.dinner)mode.value='dinner';
+     else if(preferred==='party'&&ep.party)mode.value='party';
      else if(mode.selectedOptions[0]?.disabled)mode.value=ep.party?'party':'dinner';
      if(preferred==='dinner'&&!ep.dinner){const d=box.querySelector('[data-dinner-off]');if(d)d.hidden=false;}
      set('');update();
-   }catch{if(order)set('We cannot check your order yet. Keep this link and try again.');}
+     if(preferred&&location.hash==='#amica-group-tickets')requestAnimationFrame(()=>box.scrollIntoView({block:'start'}));
+   }catch{
+     if(order)set('We cannot check your order yet. Keep this link and try again.');
+     else if(preferred){box.hidden=false;submit.disabled=true;set('We cannot check ticket availability right now. Please refresh this page and try again.');requestAnimationFrame(()=>box.scrollIntoView({block:'start'}));}
+   }
  }
  mode.addEventListener('change',update);amount.addEventListener('input',update);
  form.addEventListener('submit',async(ev)=>{
@@ -49,7 +59,11 @@
    catch(e){set(e.message);update();}
  });
  async function showOrder(){
-   box.hidden=false;form.hidden=true;set('Checking your payment…');
+   box.hidden=false;form.hidden=true;
+   box.querySelector('#checkout-heading').textContent='Your AMICA tickets';
+   box.querySelector('.checkout-title p').textContent='Check your payment status and view your tickets.';
+   requestAnimationFrame(()=>box.scrollIntoView({block:'start'}));
+   set('Checking your payment…');
    for(let i=0;i<6;i++){
      try{
        const a=await api('/api/nye/order',{orderId:order});
