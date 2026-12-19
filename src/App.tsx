@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { PageId, BookingConfirmation } from './types';
 import { Header } from './components/Header';
+import { NyePromotion } from './components/NyePromotion';
 import { Footer } from './components/Footer';
 import { LoginModal } from './components/LoginModal';
 import { AperitivoQuizModal } from './components/AperitivoQuizModal';
@@ -156,6 +157,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#000000] text-[#FDFBF7] font-sans selection:bg-[#C5A059] selection:text-[#150306] flex flex-col items-center justify-start overflow-x-hidden">
+      {(currentPage === 'coming-soon' || currentPage === 'home') && (
+        <a href="#amica-main" className="amica-skip-link">Skip to main content</a>
+      )}
       {/* Header Bar (hidden only if on dedicated full-screen admin bookings page) */}
       {currentPage !== 'admin-bookings' && (
         <Header
@@ -171,54 +175,12 @@ export default function App() {
         />
       )}
 
-      {/* Temporary NYE ticket promotion; shown on both the public landing page and unlocked home. */}
-      {/* Automatically disappears after the 3am closing time on 1 January 2027 (UK winter time). */}
+      {/* A single seasonal announcement keeps ticket and dinner actions together. */}
       {(currentPage === 'coming-soon' || currentPage === 'home') &&
-        Date.now() < Date.parse('2027-01-01T03:00:00Z') && (
-          <aside
-            aria-label="New Year's Eve 2026 ticket announcement"
-            className="w-full border-y border-[#D4B887]/55 bg-gradient-to-r from-[#1B0810] via-[#35101D] to-[#1B0810] px-4 py-4 sm:px-8 sm:py-5"
-          >
-            <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-center md:flex-row md:gap-8 md:text-left">
-              <div className="min-w-0">
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.26em] text-[#D4B887]">
-                  ONE NIGHT ONLY · THURSDAY 31 DECEMBER · FROM 10PM
-                </p>
-                <h2 className="font-serif text-2xl font-light leading-tight text-[#FFF6E8] sm:text-3xl">
-                  New Year's Eve at AMICA Soho
-                </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#F1E2CE] sm:text-sm">
-                  DJ all night · Bubbly reception · Midnight countdown · Karaoke singalong
-                </p>
-                <p className="mt-1 text-[11px] text-[#D4B887]">
-                  Early bird £20 · Over 21s
-                </p>
-              </div>
-              <a
-                href="https://tickets.amicasoho.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Get New Year's Eve tickets directly from AMICA Soho (opens in a new tab)"
-                className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-sm border border-[#FFE7B6]/70 bg-[#D4B887] px-7 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#250A10] shadow-[0_4px_20px_rgba(0,0,0,0.3)] transition-colors hover:bg-[#FFE2A7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFE2A7] sm:w-auto"
-              >
-                GET NYE TICKETS <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-          </aside>
-        )}
+        Date.now() < Date.parse('2027-01-01T03:00:00Z') && <NyePromotion />}
 
-      {(currentPage === 'coming-soon' || currentPage === 'home') && Date.now() < Date.parse('2027-01-01T03:00:00Z') && (
-        <aside aria-label="New Year's Eve dinner menu" className="w-full border-b border-[#D4B887]/40 bg-[#1B0810] px-4 py-5 text-center">
-          <h2 className="font-serif text-2xl text-[#FFF6E8]">New Year's Eve Dinner</h2>
-          <p className="mt-2 text-sm text-[#F1E2CE]">Thursday 31 December · Three courses &amp; a glass of Champagne · £55 per person</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <a href="/menus/amica-nye-2026.svg" target="_blank" rel="noopener noreferrer" className="border border-[#D4B887] px-5 py-3 text-sm text-[#D4B887]">View NYE Menu</a>
-            <a href="/tickets?kind=dinner#amica-group-tickets" className="bg-[#D4B887] px-5 py-3 text-sm font-bold text-[#250A10]">Book NYE dinner</a>
-          </div>
-        </aside>
-      )}
       {/* Main Content Area */}
-      <main className="w-full flex-1 bg-[#000000]">
+      <main id="amica-main" tabIndex={-1} className="w-full flex-1 bg-[#000000]">
         {currentPage === 'coming-soon' && (
           <ComingSoonPage
             onNavigate={handleNavigate}
