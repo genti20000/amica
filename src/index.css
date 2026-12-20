@@ -646,28 +646,18 @@
   background: #080505; color: #F7EFE1;
   padding-bottom: calc(76px + var(--dock-padding-bottom));
 }
-.amica-landing-hero {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "photo intro" "photo christmas" "photo social";
-  grid-template-rows: 1fr auto 1fr;
-  align-items: center; column-gap: clamp(28px, 5vw, 76px); row-gap: 16px;
-  max-width: 1120px; margin-inline: auto; padding: 24px;
-}
-.amica-landing-intro { grid-area: intro; align-self: end; text-align: left; }
-.amica-landing-title { font-family: var(--font-serif); font-size: clamp(44px, 5.1vw, 76px); font-weight: 500; line-height: .97; letter-spacing: -.025em; color: #F7EFE1; margin: 0; }
-.amica-landing-title span { display: block; color: #D4B887; font-size: .48em; line-height: 1.25; margin-top: 9px; letter-spacing: 0; }
-.amica-landing-tagline { margin-block: 16px 18px; text-transform: uppercase; letter-spacing: .17em; font-size: 12px; color: #E9D6B6; }
-.amica-food-menu { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; padding: 11px 20px; border: 1px solid #D4B887; color: #F0D7A7; font-size: 13px; font-weight: 600; text-align: center; }
-.amica-food-menu:hover, .amica-social-link:hover { background: #240609; }
-.amica-entrance-frame { grid-area: photo; align-self: start; margin: 0; display: grid; place-items: center; min-width: 0; background: #080505; }
-.amica-entrance-frame img { display: block; max-width: 100%; width: auto; height: min(620px, max(340px, calc(100svh - 355px))); aspect-ratio: 1091 / 1441; object-fit: contain; object-position: center; }
-.amica-christmas-menu { grid-area: christmas; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.amica-christmas-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: #F7EFE1; background: #320F17; border: 1px solid #AA876D; padding: 9px 16px; font-size: 13px; font-weight: 600; }
-.amica-christmas-link:hover { background: #501825; }
-.amica-christmas-menu p { color: #E9D6B6; font-size: 12px; }
-.amica-landing-social { grid-area: social; align-self: start; display: flex; flex-wrap: wrap; gap: 10px; }
-.amica-social-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; border: 1px solid #8D7054; color: #E9D6B6; font-size: 12px; padding-inline: 12px; }
-.amica-landing section[aria-label="AMICA Radio"] > div > a { display: inline-flex; align-items: center; min-height: 44px; }
+ .amica-landing-hero { position: relative; max-width: 760px; margin: 0 auto; padding: 0; }
+.amica-entrance-frame { margin: 0; }
+.amica-entrance-frame img { display: block; width: 100%; height: auto; }
+.amica-entrance-actions { position: absolute; inset: auto 0 2.5%; display: grid; gap: 10px; padding: 0 4%; }
+.amica-christmas-menu { display: flex; align-items: center; flex-direction: column; gap: 5px; }
+.amica-christmas-link { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 24px; border: 1px solid #D4B887; border-radius: 30px; color: #F7EFE1; background: #320F17; font-size: 16px; font-weight: 600; }
+.amica-christmas-menu p { padding: 3px 12px; background: #080505cc; color: #E9D6B6; font-size: 12px; }
+.amica-landing-social { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+.amica-social-link { display: grid; place-items: center; min-width: 48px; min-height: 48px; border: 1px solid #D4B887; border-radius: 50%; color: #E9D6B6; background: #080505cf; }
+.amica-social-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.amica-food-menu { display: grid; place-items: center; min-height: 50px; border: 1px solid #D4B887; background: #080505d9; color: #F0D7A7; font-size: clamp(11px, 2.5vw, 18px); letter-spacing: .1em; text-align: center; }
+.amica-food-menu:hover, .amica-social-link:hover { background: #320F17; }
 .amica-landing-footer { padding: 18px 16px; text-align: center; font-size: 12px; }
 .amica-footer-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 20px; }
 .amica-footer-links a { display: inline-flex; align-items: center; min-height: 44px; color: #E9D6B6; }
@@ -700,14 +690,12 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
   .amica-nye-actions { gap: 7px; }
   .amica-nye-dinner-price { font-size: 11.5px; }
   .amica-nye-secondary-actions { margin-top: 2px; }
-  .amica-landing-hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "intro" "photo" "christmas" "social"; padding: 16px 16px 24px; row-gap: 12px; }
-  .amica-landing-intro { text-align: center; }
-  .amica-landing-title { font-size: clamp(38px, 10.3vw, 54px); }
-  .amica-landing-title span { margin-top: 4px; font-size: .5em; }
-  .amica-landing-tagline { margin-block: 7px 9px; font-size: 11px; }
-  .amica-food-menu { width: 100%; max-width: 360px; }
-  .amica-entrance-frame img { width: 100%; max-width: 330px; height: auto; }
-  .amica-christmas-menu, .amica-landing-social { justify-content: center; }
+  .amica-landing-hero { padding: 0; }
+  .amica-entrance-actions { bottom: 2%; }
+  .amica-landing-social { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .amica-social-link { min-width: 44px; min-height: 44px; }
+  .amica-food-menu { min-height: 48px; font-size: 11px; letter-spacing: .03em; }
+
 }
 @media (max-width: 375px) {
   .amica-landing-header-inner { padding-inline: 12px; }
@@ -717,3 +705,8 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
 @media (prefers-reduced-motion: reduce) {
   html:has(.amica-landing) { scroll-behavior: auto; }
 }
+
+.amica-nye-inner { padding-block: 8px; gap: 12px; }
+.amica-nye-title { font-size: clamp(23px, 2.2vw, 31px); }
+.amica-nye-primary { min-height: 38px; }
+@media (max-width:767px) { .amica-nye-inner { padding-block: 7px; gap: 5px; } .amica-nye-title { font-size: 23px; margin-block: 2px; } .amica-nye-description { display: none; } .amica-nye-primary { min-height: 38px; } }

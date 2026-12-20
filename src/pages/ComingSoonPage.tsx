@@ -1,16 +1,11 @@
 import React from 'react';
 import { Calendar } from 'lucide-react';
-import { RadioPlayer } from '../components/RadioPlayer';
 import { PageId } from '../types';
 interface ComingSoonPageProps { onNavigate?: (page: PageId) => void; onOpenLogin?: () => void; isUnlocked?: boolean; onLockSite?: () => void; }
 export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) => {
   return <div className="amica-landing">
-    <section className="amica-landing-hero" aria-labelledby="amica-landing-title">
-      <div className="amica-landing-intro">
-        <h1 id="amica-landing-title" className="amica-landing-title">AMICA Soho <span>— 23 Frith Street</span></h1>
-        <p className="amica-landing-tagline">Aperitivo · Music · Late</p>
-        <a href="/menus" className="amica-food-menu">View Food and Drinks Menu</a>
-      </div>
+    <section className="amica-landing-hero" aria-label="AMICA Soho entrance and menus">
+      <h1 className="sr-only">AMICA Soho — 23 Frith Street</h1>
       <figure className="amica-entrance-frame">
         <img
           src="/images/amica-entrance-retouched.jpg"
@@ -21,6 +16,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
           fetchPriority="high"
         />
       </figure>
+      <div className="amica-entrance-actions">
       <div className="amica-christmas-menu">
         <a href="/menus/amica-christmas-set-menu.pdf" target="_blank" rel="noopener noreferrer"
           aria-label="Christmas Menu (PDF, opens in a new tab)"
@@ -29,7 +25,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
         </a>
         <p id="christmas-preorder-note">Pre-order only</p>
       </div>
-      <nav aria-label="Social links" className="amica-landing-social">
+      <nav aria-label="Social links and food menu" className="amica-landing-social">
             <a href="https://instagram.com/amicasoho" target="_blank" rel="noopener noreferrer" aria-label="AMICA Soho on Instagram" className="amica-social-link">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <defs><linearGradient id="instagram-brand-gradient" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop stopColor="#FFDC80"/><stop offset=".32" stopColor="#F77737"/><stop offset=".68" stopColor="#E1306C"/><stop offset="1" stopColor="#833AB4"/></linearGradient></defs>
@@ -39,6 +35,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
               </svg>
               <span>Instagram</span>
             </a>
+            <a href="/menus" className="amica-food-menu">View Food and Drinks Menu</a>
             <a href="https://www.tiktok.com/@amicasoho" target="_blank" rel="noopener noreferrer" aria-label="AMICA Soho on TikTok" className="amica-social-link">
               <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#25F4EE" d="M14.2 3h3.1c.3 1.8 1.3 3.2 3 4.1v3.2a10 10 0 0 1-6.1-2v7.2a6.2 6.2 0 1 1-6.2-6.2c.4 0 .9 0 1.3.1v3.4a2.8 2.8 0 1 0 1.9 2.7V3h3z" transform="translate(-1.1 .35)"/>
@@ -48,8 +45,8 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
               <span>TikTok</span>
             </a>
       </nav>
+      </div>
     </section>
-    <RadioPlayer />
     <footer className="amica-landing-footer">
       <div className="amica-footer-links">
         <a href="mailto:info@amicasoho.com">info@amicasoho.com</a>
