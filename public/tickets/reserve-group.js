@@ -82,6 +82,11 @@
          return;
        }
        if(a.state==='expired'){set('This checkout expired. No tickets were issued.');return;}
+       if(a.state==='open' && typeof a.resumeUrl==='string' && /^https:\/\/checkout\.stripe\.com\//.test(a.resumeUrl)){
+         set('Payment has not been received. Your checkout is still open. ');
+         const retry=document.createElement('a');retry.href=a.resumeUrl;retry.textContent='Resume Stripe payment';msg.append(retry);
+         return;
+       }
      }catch(e){if(i===5){set(e.message);return;}}
      await new Promise(r=>setTimeout(r,1400));
    }

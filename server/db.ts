@@ -207,11 +207,12 @@ async function ensureReservationPricingColumns() {
   }
   await pricingColumnsReady;
 }
-export async function createReservation(data: { booking_id?: string; booking_source?: KaraokeBookingSource; guest_name: string; email: string; phone: string; guests: number; reservation_date: string; time_slot: string; seating_area: string; special_occasion?: string; dietary_notes?: string; ip_address?: string; actor?: string; bypassCutoff?: boolean; duration_minutes?: number; total_price_pence?: number; statusOverride?: string; paymentStatus?: string }, internalPlanB=false): Promise<ReservationRow> {
+export async function createReservation(data: { booking_id?: string; booking_source?: KaraokeBookingSource; guest_name: string; email: string; phone: string; guests: number; reservation_date: string; time_slot: string; seating_area: string; special_occasion?: string; dietary_notes?: string; ip_address?: string; actor?: string; bypassCutoff?: boolean; duration_minutes?: number; total_price_pence?: number; statusOverride?: string; paymentStatus?: string }, internalPlanB=false, transactionClient?: pg.PoolClient): Promise<ReservationRow> {
   if (data.booking_id && isPlanB(data.booking_id) !== internalPlanB) throw new BookingValidationError('Invalid booking reference.');
   if (internalPlanB) requirePlanB();
-  await ensureReservationPricingColumns();
-  return transaction(async client => {
+  // The NYE checkout already owns its transaction; schema is installed before use.
+  if (!transactionClient) await ensureReservationPricingColumns();
+  const save = async (client: pg.PoolClient) => {
     // Serialize booking creation with blackout changes to avoid a check/write race.
     await client.query('SELECT pg_advisory_xact_lock(230017)');
     if (process.env.PLAN_B_ENABLED==='true') await expirePlanBHolds(client);
@@ -254,9 +255,10 @@ export async function createReservation(data: { booking_id?: string; booking_sou
     if (isKaraokeRoom(data.seating_area) && data.actor !== 'GUEST_KARAOKE_CHECKOUT') {
       await recordKaraokeApproval(client, id, { ...data, duration_minutes: durationMinutes });
     }
-    await logAudit(id,status==='Pending Payment'?'RESERVATION_PENDING_PAYMENT':status==='Pending'?'RESERVATION_PENDING':'RESERVATION_CONFIRMED',data.actor||'GUEST_WEB_BOOKING',status==='Pending Payment'?'Karaoke reservation is awaiting secure payment.':`Reservation saved for ${data.guests} guests.`,client);
+    await logAudit(id,status==='Pending Payment'?'RESERVATION_PENDING_PAYMENT':status==='Pending'?'RESERVATION_PENDING':'RESERVATION_CONFIRMED',data.actor||'GUEST_WEB_BOOKING',status==='Pending Payment'?'Reservation is awaiting secure payment.':`Reservation saved for ${data.guests} guests.`,client);
     return result.rows[0];
-  });
+  };
+  return transactionClient ? save(transactionClient) : transaction(save);
 }
 // These functions are server-only. Do not expose via an unauthenticated route.
 export async function createPlanBHold(input:{requestId:string;guest_name:string;email:string;phone:string;guests:number;date:string;slot:string;durationMinutes:number;amountPence:number}) {

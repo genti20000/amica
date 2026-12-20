@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
-import { db, transaction } from './db.js';
+import { db, transaction, createReservation, logAudit, BookingValidationError } from './db.js';
 import { isKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 const event = 'nye-2026';
@@ -29,6 +29,13 @@ async function stripe(path:string, body?:URLSearchParams, id?:string) {
   if (!r.ok) console.error('AMICA NYE Stripe request rejected', {status:r.status, requestId:r.headers.get('request-id'), type:data?.error?.type, code:data?.error?.code, parameter:data?.error?.param});
   return {r,data};
 }
+const dinnerRef = (id:string) => 'AMICA-NYE-'+id.toLowerCase();
+async function expireOrder(c: Parameters<Parameters<typeof transaction>[0]>[0], o:Order, stripeId:string|null) {
+  await c.query("update amica_tickets.orders set state='expired',stripe_id=coalesce(stripe_id,$2) where id=$1",[o.id,stripeId]);
+  if(o.booking_ref===dinnerRef(o.id)){
+    await c.query("update public.reservations set status='Cancelled',payment_status='expired',updated_at=now() where booking_id=$1 and status='Pending Payment' and payment_status='pending'",[o.booking_ref]);
+  }
+}
 const orderSql = 'select * from amica_tickets.orders where id=$1 and event_key=$2';
 function belongs(o:Order,s:Session) {
   return s.livemode===true && /^cs_live_[a-z0-9]+$/i.test(s.id||'') &&
@@ -52,14 +59,20 @@ export async function settleNyeStripe(s:Session) {
   const order=s.metadata?.order_id;
   if(!validId(order)) throw new TicketIssue(400,'Invalid ticket payment reference.');
   const paid=await transaction(async c=>{
+    await c.query('SELECT pg_advisory_xact_lock(230017)');
     const o=(await c.query(orderSql+' for update',[order,event])).rows[0] as Order|undefined;
     if(!o || !belongs(o,s)) throw new TicketIssue(409,'Payment does not match the ticket order.');
     if(s.status==='expired' && o.state!=='paid'){
-      await c.query("update amica_tickets.orders set state='expired',stripe_id=coalesce(stripe_id,$2) where id=$1",[o.id,s.id]);return null;
+      await expireOrder(c,o,s.id??null);return null;
     }
     if(s.status!=='complete' || s.payment_status!=='paid') return null;
     if(o.state==='expired') throw new TicketIssue(409,'A paid order was previously released; staff review required.');
     if(o.state!=='paid'){
+      if(o.booking_ref===dinnerRef(o.id)){
+        const updated=await c.query("update public.reservations set status='Confirmed',payment_status='paid',payment_session_id=$2,updated_at=now() where booking_id=$1 and status='Pending Payment' and payment_status='pending' returning booking_id",[o.booking_ref,s.id]);
+        if(!updated.rowCount) throw new TicketIssue(409,'Paid dinner table requires staff reconciliation.');
+        await logAudit(o.booking_ref,'NYE_DINNER_PAYMENT_CONFIRMED','STRIPE','NYE dinner ticket payment verified.',c);
+      }
       await c.query("update amica_tickets.orders set state='paid',stripe_id=$2,paid_at=now() where id=$1",[o.id,s.id]);
       await c.query('insert into amica_tickets.passes(code,order_id) select unnest($1::uuid[]),$2',[Array.from({length:o.qty},()=>randomUUID()),o.id]);
     }
@@ -86,6 +99,7 @@ function stock(a:any, counts:Array<{kind:Kind;n:number}>){
 }
 function replyError(res:Response,e:unknown){
   if(e instanceof TicketIssue) return res.status(e.status).json({error:e.message});
+  if(e instanceof BookingValidationError) return res.status(409).json({error:e.message});
   console.error('AMICA NYE ticket request failed', e instanceof Error ? e.name : 'UnknownError');
   return res.status(503).json({error:'Ticket checkout is temporarily unavailable. Please try again.'});
 }
@@ -108,7 +122,14 @@ export function installNyeTickets(app:Express) {
       const {kind,quantity,requestId}=req.body ?? {};
       const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
       const name=typeof req.body?.name==='string'?req.body.name.trim():'';
-      const booking=typeof req.body?.bookingRef==='string'?req.body.bookingRef.trim():'';
+      const existingRef=typeof req.body?.bookingRef==='string'?req.body.bookingRef.trim():'';
+      const slot=typeof req.body?.tableTime==='string'?req.body.tableTime:'';
+      const phone=typeof req.body?.phone==='string'?req.body.phone.trim():'';
+      const notes=typeof req.body?.dietaryNotes==='string'?req.body.dietaryNotes.trim():'';
+      const newDinner=kind==='dinner' && !existingRef && !!slot && validId(requestId);
+      const booking=newDinner?dinnerRef(requestId):existingRef;
+      if(newDinner&&(!/^(?:17|18|19|20|21):(?:00|15|30|45)$/.test(slot)||slot>'21:30'||!phone||phone.length>30||notes.length>2000))
+        throw new TicketIssue(400,'Choose a valid dinner time and enter your phone number.');
       if((kind!=='party'&&kind!=='dinner') || !Number.isSafeInteger(quantity) || quantity<1 || quantity>20 ||
          !validId(requestId) || name.length<2 || name.length>100 || email.length>128 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
          booking.length>95 || (kind==='dinner' && !booking)) throw new TicketIssue(400,'Check your name, email, ticket quantity and table reference.');
@@ -117,21 +138,43 @@ export function installNyeTickets(app:Express) {
       const checkoutLimit=kind==='party'?10:20;
       if(quantity>checkoutLimit) throw new TicketIssue(400,'This exceeds the maximum order size.');
       const o=await transaction(async c=>{
+        await c.query('SELECT pg_advisory_xact_lock(230017)');
         const a=(await c.query('select * from amica_tickets.allocation where event_key=$1 for update',[event])).rows[0];
         const existing=(await c.query(orderSql,[requestId,event])).rows[0] as Order|undefined;
         if(existing){
-          if(existing.email!==email||existing.buyer_name!==name||existing.kind!==kind||existing.qty!==quantity||existing.booking_ref!==(kind==='dinner'?booking:null))
+          if(existing.email!==email||existing.buyer_name!==name||existing.kind!==kind||existing.qty!==quantity||existing.booking_ref!==(kind==='dinner'?booking:null)||(newDinner&&existing.table_time!==slot))
             throw new TicketIssue(409,'Start a new checkout for the changed order.');
           return existing;
         }
         const activeForEmail=(await c.query("select count(*)::int n from amica_tickets.orders where event_key=$1 and email=$2 and state in ('creating','open')",[event,email])).rows[0].n;
         if(activeForEmail>=2)throw new TicketIssue(429,'You already have ticket checkouts in progress. Complete an existing one first.');
         if(a?.[kind+'_enabled']!==true) throw new TicketIssue(409,'This ticket option is not currently on sale.');
-        if(quantity>stock(a,(await c.query(countSql,[event])).rows)[kind as Kind]) throw new TicketIssue(409,'There are not enough tickets left for this order.');
+        const counts=(await c.query(countSql,[event])).rows;
+        if(quantity>stock(a,counts)[kind as Kind]) throw new TicketIssue(409,'There are not enough tickets left for this order.');
+        // Keep the existing shared ticket budget, and conservatively count all
+        // current NYE reservations against the venue limit. Existing dinner
+        // tables are counted only once when their tickets are purchased.
+        const occupancy=(await c.query(`with ticketed as (
+          select booking_ref,sum(qty)::int covers from amica_tickets.orders
+          where event_key=$1 and state in ('creating','open','paid') group by booking_ref
+        )
+        select coalesce(sum(greatest(0,r.guests-coalesce(t.covers,0))),0)::int extra,
+          coalesce(sum(greatest(0,r.guests-coalesce(t.covers,0))) filter (where r.booking_id=$3),0)::int covering
+        from public.reservations r left join ticketed t on t.booking_ref=r.booking_id
+        where r.reservation_date=$2 and r.status in ('Confirmed','Auto-Confirmed','Pending','Pending Payment','Seated')`,
+        [event,eventDate,kind==='dinner'&&!newDinner?booking:''])).rows[0];
+        const soldOrHeld=counts.reduce((n,row)=>n+row.n,0)+(a.legacy_party||0)+(a.legacy_dinner||0);
+        if(soldOrHeld+occupancy.extra+quantity-Math.min(quantity,occupancy.covering)>80)
+          throw new TicketIssue(409,'There is not enough remaining event capacity for this order.');
         let tableTime:string|null=null;
-        if(kind==='dinner'){
+        if(newDinner){
+          const previous=(await c.query("select 1 from public.reservations where reservation_date=$1 and lower(email)=$2 and seating_area not like 'Karaoke%' and status in ('Confirmed','Auto-Confirmed','Pending Payment','Pending','Seated') limit 1",[eventDate,email])).rowCount;
+          if(previous) throw new TicketIssue(409,'This email already has a table or a checkout in progress. Continue your existing checkout or use the “Already booked” dinner payment link.');
+          await createReservation({booking_id:booking,guest_name:name,email,phone,guests:quantity,reservation_date:eventDate,time_slot:slot,seating_area:'Vault Dining',special_occasion:"New Year's Eve Dinner",dietary_notes:notes,total_price_pence:quantity*item.price,statusOverride:'Pending Payment',paymentStatus:'pending',actor:'GUEST_NYE_DINNER_CHECKOUT'},false,c);
+          tableTime=slot;
+        }else if(kind==='dinner'){
           const b=(await c.query("select guests,email,seating_area,status,time_slot,reservation_date::text as date from public.reservations where booking_id=$1 for update",[booking])).rows[0];
-          if(!b||b.date!==eventDate||String(b.status).toLowerCase()!=='confirmed'||String(b.email).toLowerCase()!==email||isKaraokeRoom(b.seating_area)||
+          if(!b||b.date!==eventDate||!['confirmed','auto-confirmed'].includes(String(b.status).toLowerCase())||String(b.email).toLowerCase()!==email||isKaraokeRoom(b.seating_area)||
              !/^\d\d:\d\d$/.test(b.time_slot)||b.time_slot<'17:00'||b.time_slot>'21:30')
             throw new TicketIssue(409,'Use a confirmed 31 December dinner table booking and the email on that reservation.');
           const used=(await c.query("select coalesce(sum(qty),0)::int n from amica_tickets.orders where booking_ref=$1 and state in ('creating','open','paid')",[booking])).rows[0].n;
@@ -165,10 +208,18 @@ export function installNyeTickets(app:Express) {
         if(!r.ok || !data || !belongs(o,data)){
           // Do not release on an ambiguous response. The same request ID can be retried safely.
           if(r.status===400 && Date.now()<new Date(o.expires_at).getTime()-31*60_000)
-            await db.query("update amica_tickets.orders set state='expired' where id=$1 and state='creating' and stripe_id is null",[o.id]);
+            await transaction(async c=>{
+              await c.query('SELECT pg_advisory_xact_lock(230017)');
+              const current=(await c.query(orderSql+' for update',[o.id,event])).rows[0] as Order|undefined;
+              if(current?.state==='creating'&&!current.stripe_id) await expireOrder(c,current,null);
+            });
           throw new TicketIssue(503,'Unable to open Stripe checkout. Please try again.');
         }
         sess=data;
+        if(['expired','complete'].includes(sess.status||'')){
+          await settleNyeStripe(sess);
+          return res.json({url:origin+'/tickets/?order='+o.id});
+        }
         await db.query("update amica_tickets.orders set state='open',stripe_id=$2 where id=$1 and state='creating'",[o.id,sess.id]);
       }
       if(!sess?.url||!/^https:\/\/checkout\.stripe\.com\//.test(sess.url))throw new TicketIssue(503,'Unable to open Stripe checkout.');
@@ -181,13 +232,17 @@ export function installNyeTickets(app:Express) {
       if(!validId(req.body?.orderId))throw new TicketIssue(404,'Order not found.');
       const o=(await db.query(orderSql,[req.body.orderId,event])).rows[0] as Order|undefined;
       if(!o)throw new TicketIssue(404,'Order not found.');
+      let resumeUrl:string|undefined;
       if(o.state==='open' && o.stripe_id){
         const {r,data}=await stripe('/'+encodeURIComponent(o.stripe_id));
-        if(r.ok&&data&&['expired','complete'].includes(data.status||''))await settleNyeStripe(data);
+        if(r.ok&&data&&belongs(o,data)){
+          if(['expired','complete'].includes(data.status||'')) await settleNyeStripe(data);
+          if(data.status==='open' && /^https:\/\/checkout\.stripe\.com\//.test(data.url||'')) resumeUrl=data.url;
+        }
       }
       const fresh=(await db.query(orderSql,[o.id,event])).rows[0] as Order;
       const passes=fresh.state==='paid'?(await db.query('select code from amica_tickets.passes where order_id=$1 order by code',[o.id])).rows.map(x=>x.code):[];
-      res.json({state:fresh.state,kind:fresh.kind,quantity:fresh.qty,tableTime:fresh.table_time,passes});
+      res.json({state:fresh.state,kind:fresh.kind,quantity:fresh.qty,tableTime:fresh.table_time,passes,resumeUrl:fresh.state==='open'?resumeUrl:undefined});
     }catch(e){replyError(res,e);}
   });
   app.get('/api/nye/admin/orders',async(_req,res)=>{

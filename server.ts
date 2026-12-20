@@ -625,6 +625,7 @@ async function configureServer() {
         return res.status(400).json({ success: false, error: 'Missing required guest contact information' });
       }
 
+      if (formData.date === '2026-12-31') return res.status(409).json({success:false,error:'New Year’s Eve is ticket-only. Choose dinner with a table or party entry at /tickets.'});
       const guests = Number(formData.guests);
       if (!Number.isInteger(guests) || guests < 1 || guests > (isKaraokeBooking ? 15 : 20)) {
         return res.status(400).json({ success: false, error: isKaraokeBooking ? 'The karaoke room accepts 1 to 15 guests.' : 'Online reservations accept between 1 and 20 guests' });

@@ -22,7 +22,7 @@ export function NyePromotion() {
             <p className="amica-nye-dinner-price">Thursday 31 December · Three courses &amp; a glass of Champagne · £55 per person</p>
             <div className="amica-nye-secondary-actions">
               <a href="/menus/amica-nye-2026.svg" target="_blank" rel="noopener noreferrer" aria-label="View NYE Menu (opens in a new tab)" className="amica-nye-menu">View NYE Menu</a>
-              <a href="/tickets?kind=dinner#amica-group-tickets" className="amica-nye-secondary">Book NYE dinner</a>
+              <a href="/?book=true&occasion=nye" className="amica-nye-secondary">Book NYE dinner</a>
             </div>
           </div>
         </div>

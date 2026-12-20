@@ -13,7 +13,7 @@ import {
   KARAOKE_EXTRA_HOUR_PENCE,
 } from '../lib/karaokeCheckout';
 import { appliesToKaraoke, appliesToRestaurant, karaokeBlockClashes, isFullDay, findTableBlock } from '../lib/tableBlocks.js';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { PageId, BookingFormData, BookingConfirmation } from '../types';
 import {
   saveBooking,
@@ -72,7 +72,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   });
 
   const showNyeDinnerPrice = !isKaraokeBooking && formData.date === NYE_DINNER_DATE;
-  const nyeDateSelected = showNyeDinnerPrice && (isNyeDinner || formData.specialOccasion === NYE_DINNER_OCCASION);
+  const nyeDateSelected = showNyeDinnerPrice;
+  const nyeCheckoutAttempt = useRef<{ key: string; id: string } | null>(null);
 
   const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);
   const [tableOpeningTimes,setTableOpeningTimes] = useState<Record<string,string>>({});
@@ -301,6 +302,28 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
       return;
     }
 
+    if(nyeDateSelected){
+      const ticket = { kind: 'dinner', quantity: formData.guests, name: formData.name, email: formData.email, phone: formData.phone, tableTime: formData.timeSlot, dietaryNotes: formData.dietaryNotes };
+      const key = JSON.stringify(ticket);
+      if(nyeCheckoutAttempt.current?.key !== key) nyeCheckoutAttempt.current = { key, id: crypto.randomUUID() };
+      setIsSubmitting(true);
+      fetch('/api/nye/checkout', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...ticket,requestId:nyeCheckoutAttempt.current.id}) })
+        .then(async response => {
+          const result = await response.json().catch(() => null);
+          if(!response.ok || !result?.url) {
+            if(response.status===409 && result?.error === 'This checkout expired. Start another order.') nyeCheckoutAttempt.current = null;
+            throw new Error(result?.error || 'Unable to open Stripe checkout. Please try again.');
+          }
+          const destination = new URL(result.url, window.location.origin);
+          if(destination.origin !== 'https://checkout.stripe.com' && !(destination.origin === window.location.origin && destination.pathname === '/tickets/'))
+            throw new Error('Unable to open Stripe checkout. Please try again.');
+          window.location.assign(destination.href);
+        })
+        .catch(error=>setErrorMessage(error instanceof Error ? error.message : 'Unable to open Stripe checkout. Please try again.'))
+        .finally(()=>setIsSubmitting(false));
+      return;
+    }
+
     const bookingId = 'AMICA-' + crypto.randomUUID();
 
     const confirmation: BookingConfirmation = {
@@ -368,7 +391,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         {showNyeDinnerPrice && (
           <section aria-label="New Year’s Eve dinner pricing" className="relative rounded-xl border border-[#DFBE7B]/60 bg-[#2D1118] p-4 font-sans">
             <p className="text-base font-semibold text-[#FFEAA7]">New Year’s Eve dinner · {formatPounds(NYE_DINNER_PRICE_PENCE)} per person</p>
-            <p className="mt-1 text-sm text-[#FDFBF7]/90">Three courses and a glass of Champagne. Reserve your table first, then pay for dinner through Stripe using your booking reference. Reserving a table does not pay for dinner.</p>
+            <p className="mt-1 text-sm text-[#FDFBF7]/90">Three courses and a glass of Champagne, plus party entry. Choose a table time and pay through Stripe to confirm your dinner and table.</p>
+            <p className="mt-2 text-sm"><a className="text-[#FFEAA7] underline" href="/tickets?kind=party#amica-group-tickets">Party only · £20</a> <span aria-hidden="true"> · </span> <a className="text-[#FFEAA7] underline" href="/tickets?kind=dinner#amica-group-tickets">Pay for an existing dinner reservation</a></p>
           </section>
         )}
 
@@ -828,7 +852,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   </p>
                   {showNyeDinnerPrice && (
                     <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">
-                      NYE dinner: {formData.guests} × {formatPounds(NYE_DINNER_PRICE_PENCE)} = {formatPounds(formData.guests * NYE_DINNER_PRICE_PENCE)} · Paid separately
+                      NYE dinner: {formData.guests} × {formatPounds(NYE_DINNER_PRICE_PENCE)} = {formatPounds(formData.guests * NYE_DINNER_PRICE_PENCE)} · Includes party entry
                     </p>
                   )}
                   {isKaraokeBooking && <>
@@ -864,7 +888,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
             ) : (
               <>
                 <CalendarIcon className="w-4 h-4" />
-                <span>{isVerifyingPayment ? 'Verifying payment…' : isKaraokeBooking ? 'Continue to secure payment' : 'Reserve Table'}</span>
+                <span>{isVerifyingPayment ? 'Verifying payment…' : isKaraokeBooking || nyeDateSelected ? 'Continue to secure payment' : 'Reserve Table'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -872,7 +896,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
           <div className="flex items-center justify-center gap-1 text-[10px] text-[#DFBE7B]/70 font-sans text-center">
             <ShieldCheck className="w-3.5 h-3.5 text-[#DFBE7B]" />
-            <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : showNyeDinnerPrice ? 'Table reservation only · NYE dinner is paid separately through Stripe' : 'Tables reserved for 2 hours · No deposit required'}</span>
+            <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : showNyeDinnerPrice ? 'Secure Stripe checkout · Table and dinner tickets confirmed after payment' : 'Tables reserved for 2 hours · No deposit required'}</span>
           </div>
           </>
           )}
