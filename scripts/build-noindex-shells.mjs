@@ -1,7 +1,7 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 const root=await readFile('dist/index.html','utf8');
 function makeShell(title,description){
- const html=root.replace(/<title>[\s\S]*?<\/title>/i,'<title>'+title+'</title>')
+ const html=root.replace(/<main id="amica-initial-content"[\s\S]*?<\/main>/i,'').replace(/<title>[\s\S]*?<\/title>/i,'<title>'+title+'</title>')
  .replace(/<meta\b[^>]*\b(?:name|property)=["'](?:description|robots|og:title|og:description|og:url|og:type)["'][^>]*>/gi,'')
  .replace(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi,'')
  .replace(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,'')
