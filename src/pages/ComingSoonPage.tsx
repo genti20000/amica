@@ -47,6 +47,16 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
       </nav>
       </div>
     </section>
+    <section className="mx-auto max-w-3xl px-6 py-8 text-center" aria-labelledby="amica-dining-heading">
+      <h2 id="amica-dining-heading" className="text-xl font-serif text-[#C5A059]">Italian-inspired dining &amp; cocktails in Soho</h2>
+      <p className="mt-3 text-sm leading-relaxed">AMICA Soho is at 23 Frith Street, London W1D 4RR, near the Prince Edward Theatre, Palace Theatre and Ronnie Scott’s. Join us for pre-theatre dining, signature cocktails or a private celebration.</p>
+      <nav aria-label="Explore AMICA" className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-3 text-sm underline underline-offset-4">
+        <a href="/tickets">New Year’s Eve dinner &amp; party tickets</a>
+        <a href="/pre-theatre">Pre-theatre dining</a>
+        <a href="/menus">Food &amp; drinks menus</a>
+        <a href="/private-hire">Private dining &amp; venue hire</a>
+      </nav>
+    </section>
     <footer className="amica-landing-footer">
       <div className="amica-footer-links">
         <a href="mailto:info@amicasoho.com">info@amicasoho.com</a>
