@@ -4,26 +4,20 @@ import { ArrowUpRight } from 'lucide-react';
 /** Shared by the public landing page and the unlocked home page. */
 export function NyePromotion() {
   return (
-    <aside className="amica-nye" aria-label="New Year's Eve 2026">
+    <aside className="amica-nye amica-nye-dinner-first" aria-label="New Year's Eve dinner at AMICA Soho">
       <div className="amica-nye-inner">
-        <div className="amica-nye-party">
-          <p className="amica-nye-kicker">ONE NIGHT ONLY · THURSDAY 31 DECEMBER · FROM 10PM</p>
-          <p className="amica-nye-title">New Year's Eve at AMICA Soho</p>
-          <p className="amica-nye-description">DJ all night · Bubbly reception · Midnight countdown · Karaoke singalong</p>
-          <p className="amica-nye-price">Early bird £20 · Over 21s</p>
+        <div>
+          <p className="amica-nye-kicker">NEW YEAR’S EVE DINNER IN SOHO · THURSDAY 31 DECEMBER</p>
+          <h2 className="amica-nye-title">Three courses. Champagne. Then Wonderland.</h2>
+          <p className="amica-nye-includes"><strong>£55 per person</strong> · Three-course dinner, a glass of Champagne and entry to AMICA’s midnight party.</p>
         </div>
         <div className="amica-nye-actions">
-          <a href="https://tickets.amicasoho.com" target="_blank" rel="noopener noreferrer"
-            aria-label="Get NYE tickets directly from AMICA Soho (opens in a new tab)" className="amica-nye-primary">
-            GET NYE TICKETS <ArrowUpRight size={16} aria-hidden="true" />
+          <a href="/?book=true&occasion=nye" className="amica-nye-primary">
+            Book NYE dinner · £55 <ArrowUpRight size={16} aria-hidden="true" />
           </a>
-          <div className="amica-nye-dinner">
-            <p className="amica-nye-dinner-title">New Year's Eve Dinner</p>
-            <p className="amica-nye-dinner-price">Thursday 31 December · Three courses &amp; a glass of Champagne · £55 per person</p>
-            <div className="amica-nye-secondary-actions">
-              <a href="/menus/amica-nye-2026.svg" target="_blank" rel="noopener noreferrer" aria-label="View NYE Menu (opens in a new tab)" className="amica-nye-menu">View NYE Menu</a>
-              <a href="/?book=true&occasion=nye" className="amica-nye-secondary">Book NYE dinner</a>
-            </div>
+          <div className="amica-nye-secondary-actions">
+            <a href="/menus/amica-nye-2026.svg" className="amica-nye-menu">View the NYE menu</a>
+            <a href="/tickets?kind=party#amica-group-tickets" className="amica-nye-secondary">Party only · £20</a>
           </div>
         </div>
       </div>

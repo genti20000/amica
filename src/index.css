@@ -710,3 +710,15 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
 .amica-nye-title { font-size: clamp(23px, 2.2vw, 31px); }
 .amica-nye-primary { min-height: 38px; }
 @media (max-width:767px) { .amica-nye-inner { padding-block: 7px; gap: 5px; } .amica-nye-title { font-size: 23px; margin-block: 2px; } .amica-nye-description { display: none; } .amica-nye-primary { min-height: 38px; } }
+
+.amica-nye-dinner-first .amica-nye-inner { grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr); gap: 12px 28px; }
+.amica-nye-dinner-first .amica-nye-includes { font-size: 13px; line-height: 1.5; color: #F1E2CE; margin-top: 5px; }
+.amica-nye-dinner-first .amica-nye-includes strong { color: #FFF1CE; font-weight: 700; }
+.amica-nye-dinner-first .amica-nye-primary { min-height: 44px; font-size: 13px; letter-spacing: .05em; }
+.amica-nye-dinner-first .amica-nye-secondary-actions { margin-top: 0; }
+.amica-nye-dinner-first .amica-nye-menu, .amica-nye-dinner-first .amica-nye-secondary { padding: 6px; }
+.amica-nye-dinner-first a:focus-visible { outline: 2px solid #fff1ce; outline-offset: 2px; }
+@media (max-width: 767px) {
+  .amica-nye-dinner-first .amica-nye-inner { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .amica-nye-dinner-first .amica-nye-includes { font-size: 12px; }
+}
