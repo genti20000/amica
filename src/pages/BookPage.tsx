@@ -41,6 +41,7 @@ import {
 const PRE_THEATRE_OCCASION = 'Pre-theatre dining';
 const NYE_DINNER_OCCASION = 'New Year\'s Eve Dinner';
 const NYE_DINNER_DATE = '2026-12-31';
+const NYE_DINNER_PRICE_PENCE = 5500;
 
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
 
@@ -70,7 +71,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
       : 'Casual Dining & Drinks'
   });
 
-  const nyeDateSelected = isNyeDinner && formData.date === NYE_DINNER_DATE;
+  const showNyeDinnerPrice = !isKaraokeBooking && formData.date === NYE_DINNER_DATE;
+  const nyeDateSelected = showNyeDinnerPrice && (isNyeDinner || formData.specialOccasion === NYE_DINNER_OCCASION);
 
   const [specialOpenings, setSpecialOpenings] = useState<string[]>([]);
   const [tableOpeningTimes,setTableOpeningTimes] = useState<Record<string,string>>({});
@@ -362,6 +364,13 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         
         {/* Ambient Glow */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-[#DFBE7B]/5 rounded-full blur-3xl pointer-events-none" />
+
+        {showNyeDinnerPrice && (
+          <section aria-label="New Year’s Eve dinner pricing" className="relative rounded-xl border border-[#DFBE7B]/60 bg-[#2D1118] p-4 font-sans">
+            <p className="text-base font-semibold text-[#FFEAA7]">New Year’s Eve dinner · {formatPounds(NYE_DINNER_PRICE_PENCE)} per person</p>
+            <p className="mt-1 text-sm text-[#FDFBF7]/90">Three courses and a glass of Champagne. Reserve your table first, then pay for dinner through Stripe using your booking reference. Reserving a table does not pay for dinner.</p>
+          </section>
+        )}
 
         {/* Room selection is before date/time, with independent live availability. */}
         {isKaraokeBooking && (
@@ -775,7 +784,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 className="w-full px-3.5 py-2.5 bg-[#0D0204] border border-[#DFBE7B]/30 rounded-lg text-sm text-[#FDFBF7] focus:outline-none focus:border-[#DFBE7B] font-sans cursor-pointer"
               >
                 <option value="Casual Dining & Drinks" className="bg-[#120205] text-[#FFEAA7]">Casual Dining & Drinks</option>
-                {nyeDateSelected && <option value={NYE_DINNER_OCCASION}>{NYE_DINNER_OCCASION}</option>}
+                {showNyeDinnerPrice && <option value={NYE_DINNER_OCCASION}>{NYE_DINNER_OCCASION}</option>}
                 <option value={PRE_THEATRE_OCCASION} className="bg-[#120205] text-[#FFEAA7]">{PRE_THEATRE_OCCASION}</option>
                 <option value="Birthday Celebration" className="bg-[#120205] text-[#FFEAA7]">Birthday Celebration</option>
                 <option value="Anniversary / Date Night" className="bg-[#120205] text-[#FFEAA7]">Anniversary / Date Night</option>
@@ -817,6 +826,11 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                     {isKaraokeBooking && <> · {selectedKaraokeRoom.label}</>}
                     {isKaraokeBooking && <> · {karaokeHours} {karaokeHours === 1 ? 'hour' : 'hours'}</>}
                   </p>
+                  {showNyeDinnerPrice && (
+                    <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">
+                      NYE dinner: {formData.guests} × {formatPounds(NYE_DINNER_PRICE_PENCE)} = {formatPounds(formData.guests * NYE_DINNER_PRICE_PENCE)} · Paid separately
+                    </p>
+                  )}
                   {isKaraokeBooking && <>
                     <p className="mt-1 text-[11px] text-[#DFBE7B]/85">{karaokeHours === 1 ? '1 hour' : 'First 2 hours'}: {formData.guests} × {formatPounds(guestRate)}{karaokeHours > 2 ? ` · Extra hours: ${karaokeHours - 2} × ${formatPounds(KARAOKE_EXTRA_HOUR_PENCE)}` : ''}</p>
                     <p className="mt-1 text-sm font-semibold text-[#FFEAA7]">{karaokeEnquiry ? 'Session total' : 'Total to pay'}: {formatPounds(karaokeTotalPence)}</p>
@@ -858,7 +872,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
           <div className="flex items-center justify-center gap-1 text-[10px] text-[#DFBE7B]/70 font-sans text-center">
             <ShieldCheck className="w-3.5 h-3.5 text-[#DFBE7B]" />
-            <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : 'Tables reserved for 2 hours · No deposit required'}</span>
+            <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : showNyeDinnerPrice ? 'Table reservation only · NYE dinner is paid separately through Stripe' : 'Tables reserved for 2 hours · No deposit required'}</span>
           </div>
           </>
           )}
