@@ -91,6 +91,7 @@ export default function App() {
   }, []);
 
   const handleNavigate = (page: PageId) => {
+    if (page === 'admin-bookings') window.dispatchEvent(new Event('amica:private-view'));
     if (page === 'coming-soon' || page === 'book' || page === 'drinks-food') {
       setCurrentPage(page);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -122,6 +123,7 @@ export default function App() {
     };
   };
   const handleLoginSuccess = () => {
+    if (postLoginTarget === 'admin-bookings') window.dispatchEvent(new Event('amica:private-view'));
     setIsUnlocked(true);
     try {
       sessionStorage.setItem('amica_unlocked', 'true');
