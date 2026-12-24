@@ -1,6 +1,6 @@
-// Glass sketches are inspired by the supplied illustrated design. All names, ingredients
+// The original supplied drink images are retained. All names, ingredients
 // and prices are taken from the existing live menu, not from artwork text.
-import { sketches as glass, cocktailSketch } from './cocktail-sketches.mjs';
+import { photos as glass, cocktailPhoto } from './cocktail-photographs.mjs';
 const order=['The Ex Factor','Peachy Pamela','Little Miss Perfect','Dirty Diana','Izzy Picante','Deep Rum Debbie','Lucy Colada','Olivia Old Fashioned','Sophie in Soho','Espresso Emily','Holly Bloom','Rosa Sarti','Aperolita','Aperol Olivia','Campari Carla','Shirley Temple','Minty Molly','Passionate Amy'];
 const title=s=>s.match(/<h3>(.*?)<\/h3>/)?.[1]||'';
 const illustrations = html => html.replace(/<div class="menu-grid">(?:<article class="dish">[\s\S]*?<\/article>)+<\/div>/g, (match)=>{
@@ -8,7 +8,7 @@ const illustrations = html => html.replace(/<div class="menu-grid">(?:<article c
  if(!cards.length||!cards.every(x=>glass[title(x)]))return match;
  const start=match.indexOf(cards[0]),end=match.lastIndexOf(cards[cards.length-1])+cards[cards.length-1].length;
  return match.slice(0,start)+cards.sort((a,b)=>order.indexOf(title(a))-order.indexOf(title(b))).map(card=>{
-  const art=cocktailSketch(title(card));
+  const art=cocktailPhoto(title(card));
   return card.replace('<article class="dish">','<article class="dish illustrated-dish">'+art);
  }).join('')+match.slice(end);
 });

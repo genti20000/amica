@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync as read} from 'node:fs';
 const dist=read('dist/menus/drinks/index.html','utf8');
 const existing=read('dist/menus/index.html','utf8');
-const simplify=html=>html.replace(/<svg[\s\S]*?<\/svg>/g,'').replace('dish illustrated-dish','dish');
+const simplify=html=>html.replace(/<svg class="glass-art"[\s\S]*?<\/svg><\/svg>/g,'').replace('dish illustrated-dish','dish');
 const cards=s=>Array.from(s.matchAll(/<article class="dish(?: illustrated-dish)?">[\s\S]*?<\/article>/g),x=>simplify(x[0]));
 test('17 drink illustrations preserve current prices and ingredients',()=>{
  const actual=cards(dist);
@@ -29,8 +29,9 @@ test('slideshow links to real ticket page, prioritises NYE, and expires',()=>{
  assert.match(c,/amica-nye-slide-mobile/);
 });
 
-test('all glasses use the same transparent vector frame, with no raster or clipped glass photos',()=>{
+test('all glasses retain the original photo with a consistent frame and subtle pencil overlay',()=>{
  assert.equal((dist.match(/viewBox="0 0 180 150"/g)||[]).length,17);
- assert.doesNotMatch(dist,/illustrated-glasses\.jpg|<image /);
+ assert.equal((dist.match(/href="\/images\/drinks\/illustrated-glasses\.jpg"/g)||[]).length,17);
+ assert.equal((dist.match(/<feConvolveMatrix/g)||[]).length,17);
  assert.equal((dist.match(/class="glass-art" aria-hidden="true"/g)||[]).length,17);
 });
