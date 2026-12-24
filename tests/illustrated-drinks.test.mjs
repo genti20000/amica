@@ -28,3 +28,9 @@ test('slideshow links to real ticket page, prioritises NYE, and expires',()=>{
  assert.match(c,/amica-entrance-retouched.jpg/);
  assert.match(c,/amica-nye-slide-mobile/);
 });
+
+test('all glasses use the same transparent vector frame, with no raster or clipped glass photos',()=>{
+ assert.equal((dist.match(/viewBox="0 0 180 150"/g)||[]).length,17);
+ assert.doesNotMatch(dist,/illustrated-glasses\.jpg|<image /);
+ assert.equal((dist.match(/class="glass-art" aria-hidden="true"/g)||[]).length,17);
+});
