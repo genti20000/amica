@@ -1,3 +1,4 @@
+import { buildIllustratedDrinks } from './illustrated-drinks.mjs';
 import { diningHero, diningStyle } from './dining.mjs';
 import {readFile,writeFile,mkdir,access} from 'node:fs/promises';
 const base='https://www.amicasoho.com',root='dist',menu=JSON.parse(await readFile('data/pre-theatre-set-menu.json','utf8'));
@@ -54,15 +55,18 @@ const page=(title,description,url,body,graph)=>'<!doctype html><html lang="en-GB
 await mkdir(root+'/menus/pre-theatre-set-menu',{recursive:true});
 const generalTitle='AMICA Soho Menus | Food, Cocktails, Wine & Pre-Theatre Set Menu';
 const generalDesc='Explore AMICA Soho’s menus at 23 Frith Street: Italian small plates, signature cocktails, wines, desserts and a two-course £14.90 pre-theatre set menu.';
-const regularLinks='<div class="pt-actions"><a href="/menus/amica-food-menu.pdf">Food menu PDF</a><a href="/menus/amica-drinks-menu.pdf">Drinks menu PDF</a><a href="/menus/amica-wine-list.pdf">Wine list PDF</a><a href="/menus/amica-christmas-set-menu.pdf">Christmas set menu PDF</a></div>';
+const regularLinks='<div class="pt-actions"><a href="/menus/drinks">Illustrated drinks menu</a><a href="/menus/amica-food-menu.pdf">Food menu PDF</a><a href="/menus/amica-drinks-menu.pdf">Drinks menu PDF</a><a href="/menus/amica-wine-list.pdf">Wine list PDF</a><a href="/menus/amica-christmas-set-menu.pdf">Christmas set menu PDF</a></div>';
 const graph=[{'@type':'WebPage',name:generalTitle,url:base+'/menus',about:{'@id':base+'/#restaurant'},inLanguage:'en-GB'},{'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'AMICA Soho',item:base+'/'},{'@type':'ListItem',position:2,name:'Menus',item:base+'/menus'}]}];
 const foodFirst = menusContent.replace(full(), '')
   .replace('<details class="menu-book" id="food-menu">', '<details class="menu-book" id="food-menu" open>')
   .replace('<details class="menu-book" id="cocktail-menu">', full() + '<details class="menu-book" id="cocktail-menu">');
 if (!foodFirst.includes('id="pre-theatre-set-menu"')) throw Error('Missing set menu');
-const menuBody = diningHero(false, menu) + foodFirst + '<div class="wrap">' + regularLinks + '</div>';
+const menuBody = diningHero(false, menu) + '<div class="wrap" style="padding:20px 0"><a class="btn" href="/menus/drinks">Explore our illustrated drinks menu ↗</a></div>' + foodFirst + '<div class="wrap">' + regularLinks + '</div>';
 const menuPage = page(generalTitle, generalDesc, '/menus', menuBody, graph);
 await writeFile(root+'/menus/index.html', menuPage.replace('</head>', diningStyle + '</head>'));
+await mkdir(root+'/menus/drinks',{recursive:true});
+const drinksPage=page('AMICA Soho Drinks Menu | Cocktails, Spritz & Wine','Explore AMICA Soho’s illustrated cocktail, spritz, zero, beer, spirits and wine menus at 23 Frith Street.','/menus/drinks',buildIllustratedDrinks(hub),[{'@type':'WebPage',name:'AMICA Soho drinks menu',url:base+'/menus/drinks',about:{'@id':base+'/#restaurant'}}]);
+await writeFile(root+'/menus/drinks/index.html',drinksPage.replace('</head>','<link rel="stylesheet" href="/menus/assets/illustrated-drinks.css"></head>'));
 // A readable print view of the same approved menu. Canonical to the primary pre-theatre page, not an extra competing SEO landing page.
 let printable=page('AMICA Soho | Printable Pre-Theatre Set Menu','Two courses £14.90 or three courses £19.90. Full pre-theatre menu.','/pre-theatre','<div class="wrap">'+full('pre-theatre-set-menu',false)+'</div>',[setSchema]);
 printable=printable.replace('content="index,follow"','content="noindex,follow"');
@@ -81,6 +85,7 @@ for(const [slug,theatre] of Object.entries(theatreNames)){
  await writeFile(path,h);
 }
 let sitemap=await readFile(root+'/sitemap.xml','utf8');if(!sitemap.includes('<loc>'+base+'/menus</loc>'))sitemap=insert(sitemap,'</urlset>','  <url><loc>'+base+'/menus</loc></url>\n</urlset>');
+if(!sitemap.includes('<loc>'+base+'/menus/drinks</loc>'))sitemap=insert(sitemap,'</urlset>','  <url><loc>'+base+'/menus/drinks</loc></url>\n</urlset>');
 await writeFile(root+'/sitemap.xml',sitemap);
 if(!hasPDF||!hasArt)console.log('Original menu assets optional: PDF='+hasPDF+', artwork='+hasArt+'. Full HTML menu rendered regardless.');
 console.log('Built approved set menu on pre-theatre hub, menus page, print view and all 7 theatre guide pages.');

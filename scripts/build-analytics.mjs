@@ -8,7 +8,7 @@ export const pages = [
   'pre-theatre/les-miserables/index.html', 'pre-theatre/moulin-rouge/index.html',
   'pre-theatre/harry-potter-and-the-cursed-child/index.html',
   'pre-theatre/matilda/index.html', 'pre-theatre/beetlejuice/index.html',
-  'menus/index.html', 'menus/pre-theatre-set-menu/index.html',
+  'menus/index.html', 'menus/drinks/index.html', 'menus/pre-theatre-set-menu/index.html',
   'private-hire/index.html', 'wine-bar-soho/index.html',
   'christmas/index.html', 'whats-on-near-amica/index.html',
   'near-ronnie-scotts/index.html', 'near-soho-theatre/index.html',

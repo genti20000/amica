@@ -241,6 +241,14 @@
       "destination": "/pre-theatre/beetlejuice/index.html"
     },
     {
+      "source": "/menus/drinks",
+      "destination": "/menus/drinks/index.html"
+    },
+    {
+      "source": "/menus/drinks/",
+      "destination": "/menus/drinks/index.html"
+    },
+    {
       "source": "/menus",
       "destination": "/menus/index.html"
     },

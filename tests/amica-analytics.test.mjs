@@ -85,11 +85,12 @@ test('legacy admin query and internal SPA admin transition never track',()=>{
   assert.equal(s.children[0].hidden,true);
   assert.equal(s.events().filter(x=>x[0]==='event').length,1);
 });
-test('production output tags all 24 public landing pages only; no robots/checkout changes',()=>{
+test('production output tags all 25 public landing pages only; no robots/checkout changes',()=>{
   function walk(dir){ return readdirSync(dir,{withFileTypes:true}).flatMap(f=>f.isDirectory()?walk(join(dir,f.name)):[join(dir,f.name)]); }
   const tagged=walk('dist').filter(f=>f.endsWith('.html')&&readFileSync(f,'utf8').includes('/analytics/amica-ga.js'));
-  assert.equal(tagged.length,24);
+  assert.equal(tagged.length,25);
   assert.ok(tagged.includes('dist/index.html'));
+  assert.ok(tagged.includes('dist/menus/drinks/index.html'));
   assert.ok(tagged.includes('dist/tickets/index.html'));
   assert.ok(tagged.includes('dist/pre-theatre/matilda/index.html'));
   for(const f of tagged){ assert.doesNotMatch(f,/staff|admin|membership|karaoke-booking/); assert.equal(readFileSync(f,'utf8').match(/\/analytics\/amica-ga\.js/g).length,1); }

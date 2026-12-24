@@ -1,21 +1,13 @@
 import React from 'react';
 import { Calendar } from 'lucide-react';
+import { AmicaSeasonalSlideshow } from '../components/AmicaSeasonalSlideshow';
 import { PageId } from '../types';
 interface ComingSoonPageProps { onNavigate?: (page: PageId) => void; onOpenLogin?: () => void; isUnlocked?: boolean; onLockSite?: () => void; }
 export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) => {
   return <div className="amica-landing">
     <section className="amica-landing-hero" aria-label="AMICA Soho entrance and menus">
       <h1 className="sr-only">AMICA Soho — 23 Frith Street</h1>
-      <figure className="amica-entrance-frame">
-        <img
-          src="/images/amica-entrance-retouched.jpg"
-          alt="AMICA Soho’s burgundy canopy and entrance at 23 Frith Street, framed by plants and warm lights"
-          width={1091}
-          height={1441}
-          sizes="(min-width: 768px) 44vw, calc(100vw - 32px)"
-          fetchPriority="high"
-        />
-      </figure>
+      <AmicaSeasonalSlideshow />
       <div className="amica-entrance-actions">
       <div className="amica-christmas-menu">
         <a href="/menus/amica-christmas-set-menu.pdf" target="_blank" rel="noopener noreferrer"
@@ -45,6 +37,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
               <span>TikTok</span>
             </a>
       </nav>
+      <a href="/menus/drinks" className="amica-food-menu amica-drinks-direct">Illustrated Drinks Menu</a>
       </div>
     </section>
     <section className="mx-auto max-w-3xl px-6 py-8 text-center" aria-labelledby="amica-dining-heading">
@@ -54,6 +47,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
         <a href="/tickets">New Year’s Eve dinner &amp; party tickets</a>
         <a href="/pre-theatre">Pre-theatre dining</a>
         <a href="/menus">Food &amp; drinks menus</a>
+        <a href="/menus/drinks">Illustrated drinks menu</a>
         <a href="/private-hire">Private dining &amp; venue hire</a>
       </nav>
     </section>
