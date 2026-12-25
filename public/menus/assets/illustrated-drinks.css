@@ -17,7 +17,7 @@
 .drinks-sheet .menu-grid{gap:18px 14px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .drinks-sheet #spritz .menu-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .drinks-sheet .illustrated-dish{min-width:0;padding:8px 6px 16px;text-align:center;background:transparent;border-bottom:1px solid #d6b6b0}
-.drinks-sheet .glass-art{display:block;height:clamp(100px,15vw,156px);width:100%;margin:0 auto 8px;overflow:visible;max-width:190px;mix-blend-mode:multiply}
+.drinks-sheet .glass-art{display:block;height:clamp(100px,15vw,156px);width:100%;margin:0 auto 8px;overflow:hidden;max-width:190px;flex:none;aspect-ratio:6/5}
 .drinks-sheet .illustrated-dish .dishhead{display:block}
 .drinks-sheet .illustrated-dish h3{font:bold clamp(14px,2vw,19px)/1.15 Georgia,serif;text-transform:uppercase;color:#751924;letter-spacing:.015em}
 .drinks-sheet .illustrated-dish .dishhead span{display:block;color:#751924;margin:5px 0 4px;font-size:15px}
