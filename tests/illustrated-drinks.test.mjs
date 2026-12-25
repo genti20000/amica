@@ -23,11 +23,20 @@ test('existing cover, official PDF, accessible HTML and navigational links prese
 test('slideshow links to real ticket page, prioritises NYE, and expires',()=>{
  const c=read('src/components/AmicaSeasonalSlideshow.tsx','utf8');
  assert.match(c,/href="\/tickets"/);
- assert.match(c,/slide===0\?10000:5000/);
+ assert.match(c,/slideDurations=\[16000,6000,4000\]/);
+ assert.match(c,/setSlide\(x=>\(x\+1\)%slideDurations.length\),slideDurations\[slide\]/);
+ assert.match(c,/showPoster=seasonal&&slide===0/);
+ assert.match(c,/showNye=seasonal&&slide===1/);
+ assert.match(c,/showEntrance=!seasonal\|\|slide===2/);
+ assert.ok(read('public/images/amica-nye-poster-2026.jpg').length>100000);
+ assert.match(read('src/index.css','utf8'),/\.amica-poster-slide-link img\{[^}]*object-fit:contain/);
+ assert.match(c,/aria-hidden=\{!showPoster\} inert=\{!showPoster\}/);
  assert.match(c,/2027-01-01T03:00:00Z/);
  assert.match(c,/prefers-reduced-motion/);
  assert.match(c,/amica-entrance-retouched.jpg/);
  assert.match(c,/amica-nye-slide-mobile/);
+ assert.match(c,/amica-slide-entrance[^\n]*aria-hidden=\{!showEntrance\} inert=\{!showEntrance\}>\s*\{seasonal&&<NyePromotion \/>\}/);
+ assert.match(read('src/App.tsx','utf8'),/currentPage === 'home' &&\s*Date.now\(\) < Date.parse[^\n]*<NyePromotion \/>/);
 });
 
 test('all glasses retain the original photo with a consistent frame and subtle pencil overlay',()=>{
