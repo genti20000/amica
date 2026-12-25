@@ -36,7 +36,7 @@ test('no Google tag, cookies or events before visitor chooses',()=>{
 });
 test('reject only saves choice, sends no page view',()=>{
   const s=simulate();
-  s.click('No thanks');
+  s.click('Essential only');
   assert.equal(s.scripts.length,0);
   assert.equal(s.events().length,0);
   assert.match(s.writes[0],/amica_analytics_choice=denied/);
@@ -60,7 +60,7 @@ test('consent remembered across hosts and revocation disables analytics',()=>{
   const s=simulate('www.amicasoho.com','/tickets','amica_analytics_choice=granted; _ga_TEST=X');
   assert.equal(s.scripts.length,1);
   assert.equal(s.events().filter(x=>x[0]==='event').length,1);
-  s.click('Analytics privacy');s.click('No thanks');
+  s.click('Cookie settings');s.click('Essential only');
   assert.equal(s.window['ga-disable-'+tagId],true);
   assert.match(s.writes.join(' '),/_ga_TEST=; Max-Age=0/);
 });
@@ -96,4 +96,23 @@ test('production output tags all 25 public landing pages only; no robots/checkou
   for(const f of tagged){ assert.doesNotMatch(f,/staff|admin|membership|karaoke-booking/); assert.equal(readFileSync(f,'utf8').match(/\/analytics\/amica-ga\.js/g).length,1); }
   assert.match(readFileSync('dist/staff-app/index.html','utf8'),/noindex,follow/);
   assert.match(readFileSync('dist/karaoke-booking/index.html','utf8'),/noindex,follow/);
+});
+
+test('one main cookie settings UI explains essential and optional usage, with equally visible choices',()=>{
+  const s=simulate();
+  assert.equal(s.children.length,1);
+  assert.equal(s.children[0].attrs['aria-label'],'AMICA cookie preferences');
+  const panel=s.children[0].kids[0];
+  assert.equal(panel.kids[0].textContent,'Cookie preferences');
+  assert.match(panel.kids[1].textContent,/Essential cookies.*Google Analytics/);
+  assert.match(panel.kids[3].textContent,/180 days/);
+  const reject=s.buttons.find(x=>x.textContent==='Essential only');
+  const accept=s.buttons.find(x=>x.textContent==='Allow analytics');
+  assert.equal(reject.style.cssText,accept.style.cssText);
+  assert.equal(s.buttons.filter(x=>x.textContent==='Cookie settings').length,1);
+  s.click('Essential only');
+  assert.equal(panel.hidden,true);
+  s.click('Cookie settings');
+  assert.equal(panel.hidden,false);
+  assert.equal(s.scripts.length,0);
 });

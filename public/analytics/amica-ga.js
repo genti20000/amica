@@ -192,22 +192,29 @@
   function ui() {
     if (suspended) return;
     wrap = document.createElement('aside');
-    wrap.setAttribute('aria-label', 'Analytics privacy preferences');
+    wrap.setAttribute('aria-label', 'AMICA cookie preferences');
     wrap.style.cssText = 'position:fixed;z-index:2147483640;left:12px;bottom:calc(78px + env(safe-area-inset-bottom, 0px));max-width:calc(100vw - 24px);font:13px/1.45 system-ui,sans-serif;color:#fdfbf7;';
     var panel = document.createElement('div');
-    panel.style.cssText = 'box-sizing:border-box;width:292px;max-width:100%;padding:14px;background:#161314;border:1px solid #b8a16d;border-radius:8px;box-shadow:0 10px 24px #0008;margin-bottom:8px;';
+    panel.style.cssText = 'box-sizing:border-box;width:320px;max-width:100%;padding:13px;background:#161314;border:1px solid #b8a16d;border-radius:8px;box-shadow:0 10px 24px #0008;margin-bottom:8px;';
     var heading = document.createElement('strong');
-    heading.textContent = 'Analytics preferences';
+    heading.textContent = 'Cookie preferences';
     var text = document.createElement('p');
-    text.textContent = 'Allow optional analytics cookies to help us understand how our website is used? We measure page visits and completed booking actions without sending your name, contact details or booking reference to Google.';
+    text.textContent = 'Essential cookies keep AMICA working securely. Optional Google Analytics measures visits and booking activity. No advertising cookies or personal contact details sent.';
     text.style.margin = '6px 0 12px';
     var actions = document.createElement('div');
     actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;';
-    var no = button('No thanks', false);
+    var no = button('Essential only', true);
     var yes = button('Allow analytics', true);
-    var manage = button('Analytics privacy', false);
+    no.style.cssText += ';flex:1;white-space:nowrap';
+    yes.style.cssText += ';flex:1;white-space:nowrap';
+    var manage = button('Cookie settings', false);
     manage.style.cssText += ';font-size:11px;padding:4px 7px;opacity:.88;';
     manage.setAttribute('aria-expanded', 'false');
+    manage.setAttribute('aria-controls', 'amica-cookie-panel');
+    panel.setAttribute('id', 'amica-cookie-panel');
+    var note = document.createElement('small');
+    note.textContent = 'Your choice is remembered for 180 days. Change it at any time in Cookie settings.';
+    note.style.cssText = 'display:block;margin-top:8px;color:#d0c5b0;font-size:11px';
     var show = function (visible) {
       panel.hidden = !visible;
       manage.setAttribute('aria-expanded', String(visible));
@@ -218,6 +225,7 @@
     panel.appendChild(heading);
     panel.appendChild(text);
     panel.appendChild(actions);
+    panel.appendChild(note);
     actions.appendChild(no);
     actions.appendChild(yes);
     wrap.appendChild(panel);
