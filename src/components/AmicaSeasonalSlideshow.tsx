@@ -31,7 +31,7 @@ export function AmicaSeasonalSlideshow(){
   <div className="amica-slide-stage">
    {seasonal&&<div className={'amica-slide amica-slide-poster'+(showPoster?' is-active':'')} aria-hidden={!showPoster} inert={!showPoster}>
     <a className="amica-nye-slide-link amica-poster-slide-link" href="/tickets" aria-label="AMICA New Year’s Eve poster. Dinner £55, party £20. View tickets.">
-     <img width={1085} height={1536} src="/images/amica-nye-poster-2026.jpg" alt="New Year’s Eve, AMICA’s Wonderland, Thursday 31 December 2026. Dinner £55, party £20, party tables from £300 minimum spend, private karaoke £1,000 for up to 16 guests. Tables and karaoke WhatsApp +44 7459 959699." fetchPriority="high"/>
+     <img width={1296} height={1824} src="/images/amica-nye-champagne-2026.jpg" alt="AMICA Soho New Year’s Eve Party, Thursday 31 December 2026. Dinner £55, party £20, party tables from £300 minimum spend, private karaoke £1,000 for up to 16 guests. Tables and karaoke WhatsApp +44 7459 959699." fetchPriority="high"/>
     </a>
    </div>}
    {seasonal&&<div className={'amica-slide amica-slide-nye'+(showNye?' is-active':'')} aria-hidden={!showNye} inert={!showNye}>
