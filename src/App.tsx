@@ -177,8 +177,8 @@ export default function App() {
         />
       )}
 
-      {/* A single seasonal announcement keeps ticket and dinner actions together. */}
-      {(currentPage === 'coming-soon' || currentPage === 'home') &&
+      {/* The public landing banner lives on the entrance slide; unlocked home retains its announcement. */}
+      {currentPage === 'home' &&
         Date.now() < Date.parse('2027-01-01T03:00:00Z') && <NyePromotion />}
 
       {/* Main Content Area */}
