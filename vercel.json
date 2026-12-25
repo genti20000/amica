@@ -165,6 +165,10 @@
       "destination": "/careers/index.html"
     },
     {
+      "source": "/api/analytics/aggregate",
+      "destination": "/api/aggregate-analytics"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api"
     },

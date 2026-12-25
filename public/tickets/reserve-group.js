@@ -55,7 +55,7 @@
    const fp=JSON.stringify(data);
    if(fp!==signature){signature=fp;key=crypto.randomUUID();}
    submit.disabled=true;set('Holding your tickets and opening Stripe…');
-   try{const a=await api('/api/nye/checkout',{...data,requestId:key}); try { if (new URL(a.url,location.origin).origin==='https://checkout.stripe.com') window.amicaAnalytics?.checkoutStarted(data.kind,data.quantity,key); } catch (_) {} location.assign(a.url);}
+   try{const a=await api('/api/nye/checkout',{...data,requestId:key}); try { if (new URL(a.url,location.origin).origin==='https://checkout.stripe.com') window.amicaAnalytics?.checkoutStarted(data.kind,data.quantity); } catch (_) {} location.assign(a.url);}
    catch(e){set(e.message);update();}
  });
  async function showOrder(){
@@ -68,7 +68,6 @@
      try{
        const a=await api('/api/nye/order',{orderId:order});
        if(a.state==='paid'){
-         try { void window.amicaAnalytics?.paidOrder(a.state,a.kind,a.quantity,order); } catch (_) {}
          set('Payment confirmed. Save this page or show each pass at the door.'+(a.tableTime?' Your table: '+a.tableTime+'.':''));
          const list=box.querySelector('[data-passes]');
          for(const [i,code] of a.passes.entries()){

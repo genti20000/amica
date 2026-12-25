@@ -47,7 +47,7 @@ const NYE_DINNER_PRICE_PENCE = 5500;
 type PublicAnalytics = {
   bookingStart?: (preTheatre: boolean) => void;
   bookingSaved?: (status: string, preTheatre: boolean) => void;
-  checkoutStarted?: (kind: 'dinner' | 'party', quantity: number, orderId: string) => void;
+  checkoutStarted?: (kind: 'dinner' | 'party', quantity: number) => void;
 };
 const analytics = () => (window as Window & { amicaAnalytics?: PublicAnalytics }).amicaAnalytics;
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
@@ -331,7 +331,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
           if(destination.origin !== 'https://checkout.stripe.com' && !(destination.origin === window.location.origin && destination.pathname === '/tickets/'))
             throw new Error('Unable to open Stripe checkout. Please try again.');
           if (destination.origin === 'https://checkout.stripe.com') {
-            try { analytics()?.checkoutStarted?.('dinner', ticket.quantity, nyeCheckoutAttempt.current!.id); } catch (_) {}
+            try { analytics()?.checkoutStarted?.('dinner', ticket.quantity); } catch (_) {}
           }
           window.location.assign(destination.href);
         })

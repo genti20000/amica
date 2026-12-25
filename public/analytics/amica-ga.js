@@ -1,10 +1,8 @@
-/* Opt-in first-party preference + privacy-minimised AMICA public page views. */
+/* AMICA first-party aggregate statistics. No visitor IDs, Google tags or tracking cookies. */
 (function () {
   'use strict';
-  var id = 'G-J0B1QPGFQJ';
-  var host = window.location.hostname.toLowerCase();
-  var siteHosts = ['amicasoho.com', 'www.amicasoho.com', 'tickets.amicasoho.com'];
-  var publicPaths = [
+  var hosts = ['amicasoho.com', 'www.amicasoho.com', 'tickets.amicasoho.com'];
+  var pages = [
     '/', '/tickets', '/nye', '/pre-theatre', '/pre-theatre/shows',
     '/pre-theatre/hadestown', '/pre-theatre/les-miserables',
     '/pre-theatre/moulin-rouge', '/pre-theatre/harry-potter-and-the-cursed-child',
@@ -14,225 +12,144 @@
     '/near-soho-theatre', '/near-outernet-london', '/jazz-night-soho',
     '/pre-show-dining', '/after-show-drinks', '/comedy-night-soho', '/radio'
   ];
+  var host = window.location.hostname.toLowerCase();
   var path = window.location.pathname.replace(/\/index\.html$/i, '/').replace(/\/+$/, '') || '/';
-  // The existing React app also supports its private admin via query/hash and
-  // can enter admin through an intra-page login without a new document.
-  var privateView = false;
-  try {
-    privateView = new URLSearchParams(window.location.search).get('admin') === 'true' ||
-      ['#admin', '#admin-bookings'].indexOf(window.location.hash) >= 0 ||
-      window.sessionStorage.getItem('amica_unlocked') === 'true';
-  } catch (_) {}
-  if (privateView || siteHosts.indexOf(host) < 0 || publicPaths.indexOf(path) < 0 ||
+  function privateView() {
+    try {
+      var query = new URLSearchParams(window.location.search);
+      return query.get('admin') === 'true' || query.has('order') ||
+        ['#admin', '#admin-bookings'].indexOf(window.location.hash) >= 0 ||
+        window.sessionStorage.getItem('amica_unlocked') === 'true';
+    } catch (_) { return true; }
+  }
+  if (hosts.indexOf(host) < 0 || pages.indexOf(path) < 0 || privateView() ||
       (host === 'tickets.amicasoho.com' && ['/', '/nye', '/tickets'].indexOf(path) < 0) ||
       window.__amicaAnalyticsInitialized) return;
   window.__amicaAnalyticsInitialized = true;
+  // One canonical category for public ticket landing pages, including the ticket subdomain.
+  if (host === 'tickets.amicasoho.com' || path === '/nye') path = '/tickets';
   var key = 'amica_analytics_choice';
-  var disabled = 'ga-disable-' + id;
-  var loaded = false;
-  var once = new Set();
-  var checkoutKey = 'amica_analytics_nye_checkout';
-  var suspended = false;
-  var wrap = null;
-  var choice = '';
-  try {
-    var match = document.cookie.split('; ').find(function (c) { return c.indexOf(key + '=') === 0; });
-    choice = match ? match.slice(key.length + 1) : '';
-  } catch (_) {}
-  // Only known campaign labels are retained; order IDs, contact and all free-text parameters stay out of GA.
-  var allowedCampaigns = {
-    utm_source: ['google', 'instagram', 'facebook', 'tiktok', 'newsletter', 'chatgpt'],
-    utm_medium: ['organic', 'social', 'referral', 'email', 'cpc'],
-    utm_campaign: ['gbp_website', 'gbp_menu', 'gbp_booking', 'nye_2026', 'pre_theatre', 'private_hire']
-  };
-  var getLocation = function () {
-    var loc = new URL(window.location.origin + path);
-    var query = new URLSearchParams(window.location.search);
-    Object.keys(allowedCampaigns).forEach(function (key) {
-      var value = query.get(key);
-      if (allowedCampaigns[key].indexOf(value) >= 0) loc.searchParams.set(key, value);
-    });
-    return loc.toString();
-  };
-  var getReferrer = function () {
+  var suspended = false, localDenied = false, sent = new Set();
+  var preferences = null;
+  // Existing refusals carry forward; an old accept is not needed to count anonymous statistics.
+  function choice() {
+    if (localDenied) return true;
     try {
+      return document.cookie.split(';').map(function (v) {return v.trim();})
+        .filter(function (v) {return v.indexOf(key + '=') === 0;})
+        .some(function (v) {return v === key + '=denied';});
+    } catch (_) { return true; }
+  }
+  function browserObjection() {
+    return window.navigator.globalPrivacyControl === true || window.navigator.doNotTrack === '1' || window.doNotTrack === '1';
+  }
+  function allowed() { return !suspended && !privateView() && !choice() && !browserObjection(); }
+  function save(denied) {
+    localDenied = denied;
+    // Preference, not a tracking identifier. Host-only legacy values are replaced too.
+    try {
+      document.cookie = key + '=; Max-Age=0; Path=/; SameSite=Lax; Secure';
+      document.cookie = key + '=' + (denied ? 'denied' : 'granted') + '; Path=/; Domain=amicasoho.com; Max-Age=15552000; SameSite=Lax; Secure';
+    } catch (_) {}
+  }
+  // Remove legacy GA cookies, checkout marker and per-order tracking keys without transmitting them.
+  window['ga-disable-G-J0B1QPGFQJ'] = true;
+  try {
+    document.cookie.split(';').map(function (v) {return v.trim().split('=')[0];})
+      .filter(function (v) {return /^_ga(?:_|$)/.test(v);})
+      .forEach(function (v) {
+        document.cookie = v + '=; Max-Age=0; Path=/; SameSite=Lax; Secure';
+        document.cookie = v + '=; Max-Age=0; Path=/; Domain=amicasoho.com; SameSite=Lax; Secure';
+      });
+    window.sessionStorage.removeItem('amica_analytics_nye_checkout');
+    // Only remove the exact obsolete analytics keys, never reservation/checkout state.
+    for (var i = window.localStorage.length - 1; i >= 0; i--) {
+      var k = window.localStorage.key(i);
+      if (/^amica_ga_purchase_[a-f0-9]{64}$/i.test(k)) window.localStorage.removeItem(k);
+    }
+  } catch (_) {}
+  function channel() {
+    try {
+      var q = new URLSearchParams(window.location.search);
+      if (q.get('utm_source') === 'google' && ['gbp_website','gbp_menu','gbp_booking'].indexOf(q.get('utm_campaign')) >= 0) return 'google_business';
+      if (q.get('utm_source') === 'newsletter' && q.get('utm_medium') === 'email') return 'email';
       var r = new URL(document.referrer);
-      if (r.protocol !== 'https:' && r.protocol !== 'http:') return '';
-      return r.origin + '/';
-    } catch (_) { return ''; }
-  };
-  var pageParams = {
-    page_location: getLocation(),
-    page_referrer: getReferrer(),
-    page_title: 'AMICA Soho',
-    ignore_referrer: getReferrer() === 'https://checkout.stripe.com/' || getReferrer() === 'https://stripe.com/',
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false
-  };
-  function save(value) {
-    choice = value;
-    try { document.cookie = key + '=' + value + '; Path=/; Domain=amicasoho.com; Max-Age=15552000; SameSite=Lax; Secure'; } catch (_) {}
+      var d = r.hostname.toLowerCase();
+      if (hosts.indexOf(d) >= 0) return 'internal';
+      if (['checkout.stripe.com', 'stripe.com'].indexOf(d) >= 0) return 'payment_return';
+      if (/^www\.google\.(com|co\.uk|it|de|fr|es|ie)$/.test(d)) return 'google_search';
+      if (['www.bing.com','search.yahoo.com','duckduckgo.com'].indexOf(d) >= 0) return 'other_search';
+      if (/(^|\.)(instagram\.com|facebook\.com|tiktok\.com)$/.test(d)) return 'social';
+      if (/(^|\.)(chatgpt\.com|perplexity\.ai|claude\.ai)$/.test(d)) return 'ai';
+      return r.protocol === 'https:' || r.protocol === 'http:' ? 'other_referral' : 'unknown';
+    } catch (_) { return 'unknown'; }
   }
-  function enable() {
-    if (loaded || suspended) return;
-    loaded = true;
-    window[disabled] = false;
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-    window.gtag('consent', 'default', {
-      analytics_storage: 'denied', ad_storage: 'denied',
-      ad_user_data: 'denied', ad_personalization: 'denied'
-    });
-    window.gtag('consent', 'update', {analytics_storage: 'granted'});
-    window.gtag('js', new Date());
-    window.gtag('set', {ads_data_redaction: true, url_passthrough: false});
-    window.gtag('config', id, Object.assign({send_page_view: false}, pageParams));
-    window.gtag('event', 'page_view', Object.assign({send_to: id}, pageParams));
-    var script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
-    document.head.appendChild(script);
+  function count(event, source) {
+    if (!allowed()) return;
+    // At most one count per event per document; not a user ID and not a unique visitor metric.
+    var once = event + ':' + (source || 'none');
+    if (sent.has(once)) return;
+    sent.add(once);
+    try {
+      window.fetch('/api/analytics/aggregate', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({page: path, event: event, channel: source || 'none'}),
+        credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', keepalive: true
+      }).catch(function () {});
+    } catch (_) {}
   }
-  // All events use fixed labels, never form data or raw references.
-  function canTrack() {
-    return choice === 'granted' && loaded && !suspended && !window[disabled] &&
-      typeof window.gtag === 'function';
-  }
-  function send(name, fields) {
-    if (!canTrack()) return false;
-    window.gtag('event', name, Object.assign({send_to: id}, pageParams, fields || {}));
-    return true;
-  }
-  function ticket(kind, quantity) {
-    if (kind !== 'party' && kind !== 'dinner') return null;
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > (kind === 'party' ? 10 : 20)) return null;
-    var price = kind === 'dinner' ? 55 : 20;
-    return {currency: 'GBP', value: quantity * price, items: [{
-      item_id: kind === 'dinner' ? 'nye_dinner_2026' : 'nye_party_2026',
-      item_name: kind === 'dinner' ? 'NYE dinner ticket' : 'NYE party ticket',
-      price: price, quantity: quantity
-    }]};
-  }
-  function marker() {
-    try { return JSON.parse(window.sessionStorage.getItem(checkoutKey) || 'null'); } catch (_) { return null; }
-  }
+  // Action counts are coarse, independent and uncoupled from traffic source. Actual orders
+  // and payments are reported separately from the existing booking ledger, not browser beacons.
   window.amicaAnalytics = {
-    bookingStart: function (preTheatre) {
-      if (once.has('booking_start')) return;
-      if (send('booking_start', {booking_type: preTheatre === true ? 'pre_theatre' : 'table'})) once.add('booking_start');
-    },
+    bookingStart: function (preTheatre) { count(preTheatre === true ? 'pre_theatre_start' : 'table_start'); },
     bookingSaved: function (status, preTheatre) {
       if (status !== 'Confirmed' && status !== 'Auto-Confirmed' && status !== 'Pending') return;
-      // Called only after the reservation endpoint has accepted the booking.
-      send(status === 'Pending' ? 'booking_requested' : 'booking_confirmed',
-        {booking_type: preTheatre === true ? 'pre_theatre' : 'table'});
+      var p = preTheatre === true ? 'pre_theatre_' : 'table_';
+      count(p + (status === 'Pending' ? 'requested' : 'confirmed'));
     },
-    checkoutStarted: function (kind, quantity, orderId) {
-      var fields = ticket(kind, quantity);
-      if (!fields || !canTrack() || typeof orderId !== 'string' || !/^[a-f0-9-]{36}$/i.test(orderId)) return;
-      try {
-        var previous = marker();
-        if (previous && previous.orderId === orderId) return;
-        window.sessionStorage.setItem(checkoutKey, JSON.stringify({kind: kind, quantity: quantity, orderId: orderId, time: Date.now()}));
-      } catch (_) {}
-      send('begin_checkout', fields);
-    },
-    paidOrder: async function (state, kind, quantity, orderId) {
-      // Require both a recent same-tab checkout and a server-confirmed paid state.
-      // Opening an old paid pass or an emailed link must not generate a new sale.
-      if (state !== 'paid' || !canTrack() || typeof orderId !== 'string' ||
-          !/^[a-z0-9-]{16,80}$/i.test(orderId)) return;
-      var fields = ticket(kind, quantity), m = marker();
-      if (!fields || !m || m.kind !== kind || m.quantity !== quantity || m.orderId !== orderId ||
-          !Number.isFinite(m.time) || Date.now() - m.time < 0 || Date.now() - m.time > 86400000) return;
-      try {
-        var bytes = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('amica-ga-nye:' + orderId));
-        var transaction = Array.from(new Uint8Array(bytes)).map(function (n) {return n.toString(16).padStart(2, '0');}).join('');
-        var k = 'amica_ga_purchase_' + transaction;
-        if (!canTrack() || once.has(k) || window.localStorage.getItem(k)) return;
-        // Fail closed if persistent deduplication is unavailable.
-        window.localStorage.setItem(k, '1');
-        once.add(k);
-        window.sessionStorage.removeItem(checkoutKey);
-        send('purchase', Object.assign({transaction_id: transaction}, fields));
-      } catch (_) {}
+    checkoutStarted: function (kind, quantity) {
+      if ((kind !== 'dinner' && kind !== 'party') || !Number.isInteger(quantity) ||
+          quantity < 1 || quantity > (kind === 'party' ? 10 : 20)) return;
+      count('nye_' + kind + '_checkout');
     }
   };
   document.addEventListener('click', function (event) {
     var a = event.target && event.target.closest && event.target.closest('a[href]');
-    if (!a || !canTrack()) return;
+    if (!a) return;
     try {
       var u = new URL(a.href, window.location.origin);
-      if (u.protocol === 'tel:') send('contact_click', {contact_method: 'phone'});
-      else if (u.hostname === 'wa.me' || u.hostname === 'api.whatsapp.com') send('contact_click', {contact_method: 'whatsapp'});
+      if (u.protocol === 'tel:') count('phone_click');
+      else if (u.hostname === 'wa.me' || u.hostname === 'api.whatsapp.com') count('whatsapp_click');
     } catch (_) {}
   });
-  function disable() {
-    try { window.sessionStorage.removeItem(checkoutKey); } catch (_) {}
-    window[disabled] = true;
-    if (loaded && typeof window.gtag === 'function') {
-      window.gtag('consent', 'update', {analytics_storage: 'denied'});
-      // Remove the Analytics cookies on AMICA hosts when the visitor withdraws.
-      try {
-        document.cookie.split(';').map(function (s) { return s.trim().split('=')[0]; })
-          .filter(function (k) { return /^_ga(?:_|$)/.test(k); }).forEach(function (k) {
-            document.cookie = k + '=; Max-Age=0; Path=/; SameSite=Lax; Secure';
-            document.cookie = k + '=; Max-Age=0; Path=/; Domain=amicasoho.com; SameSite=Lax; Secure';
-          });
-      } catch (_) {}
+  function render() {
+    if (suspended || privateView()) return;
+    preferences = document.createElement('aside');
+    preferences.setAttribute('aria-label', 'Website statistics and privacy');
+    preferences.style.cssText = 'box-sizing:border-box;margin:0;padding:14px 20px calc(84px + env(safe-area-inset-bottom, 0px));text-align:center;font:12px/1.55 system-ui,sans-serif;background:#100d0d;color:#e2d5bb;';
+    var notice = document.createElement('p');
+    notice.textContent = 'We count anonymous page views, broad traffic sources and general website actions to improve AMICA’s website. We retain daily totals only, without analytics cookies, visitor IDs, Google Analytics or links to bookings or payments. Our hosting and database providers process technical requests to operate and secure the site. Your statistics preference is remembered for 180 days.';
+    notice.style.cssText = 'max-width:700px;margin:0 auto 8px;';
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.style.cssText = 'border:1px solid #b8a16d;border-radius:4px;padding:7px 12px;background:transparent;color:inherit;font:inherit;cursor:pointer;';
+    function refresh() {
+      toggle.textContent = browserObjection() ? 'Browser privacy preference respected' :
+        choice() ? 'Statistics off · turn on' : 'Opt out of statistics';
+      toggle.disabled = browserObjection();
+      toggle.setAttribute('aria-pressed', String(choice() || browserObjection()));
     }
-  }
-  function button(label, primary) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.style.cssText = 'border:1px solid #b8a16d;border-radius:5px;padding:8px 10px;font:inherit;cursor:pointer;color:' + (primary ? '#18130d' : '#fdfbf7') + ';background:' + (primary ? '#e0c894' : '#201d1b');
-    return b;
-  }
-  function ui() {
-    if (suspended) return;
-    wrap = document.createElement('aside');
-    wrap.setAttribute('aria-label', 'Analytics privacy preferences');
-    wrap.style.cssText = 'position:fixed;z-index:2147483640;left:12px;bottom:calc(78px + env(safe-area-inset-bottom, 0px));max-width:calc(100vw - 24px);font:13px/1.45 system-ui,sans-serif;color:#fdfbf7;';
-    var panel = document.createElement('div');
-    panel.style.cssText = 'box-sizing:border-box;width:292px;max-width:100%;padding:14px;background:#161314;border:1px solid #b8a16d;border-radius:8px;box-shadow:0 10px 24px #0008;margin-bottom:8px;';
-    var heading = document.createElement('strong');
-    heading.textContent = 'Analytics preferences';
-    var text = document.createElement('p');
-    text.textContent = 'Allow optional analytics cookies to help us understand how our website is used? We measure page visits and completed booking actions without sending your name, contact details or booking reference to Google.';
-    text.style.margin = '6px 0 12px';
-    var actions = document.createElement('div');
-    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;';
-    var no = button('No thanks', false);
-    var yes = button('Allow analytics', true);
-    var manage = button('Analytics privacy', false);
-    manage.style.cssText += ';font-size:11px;padding:4px 7px;opacity:.88;';
-    manage.setAttribute('aria-expanded', 'false');
-    var show = function (visible) {
-      panel.hidden = !visible;
-      manage.setAttribute('aria-expanded', String(visible));
-    };
-    no.addEventListener('click', function () { save('denied'); disable(); show(false); manage.focus(); });
-    yes.addEventListener('click', function () { save('granted'); if (loaded && window[disabled]) window.location.reload(); else enable(); show(false); manage.focus(); });
-    manage.addEventListener('click', function () { show(panel.hidden); });
-    panel.appendChild(heading);
-    panel.appendChild(text);
-    panel.appendChild(actions);
-    actions.appendChild(no);
-    actions.appendChild(yes);
-    wrap.appendChild(panel);
-    wrap.appendChild(manage);
-    document.body.appendChild(wrap);
-    show(choice !== 'granted' && choice !== 'denied');
+    toggle.addEventListener('click', function () { save(!choice()); refresh(); });
+    preferences.appendChild(notice);
+    preferences.appendChild(toggle);
+    document.body.appendChild(preferences);
+    refresh();
+    count('page_view', channel());
   }
   window.addEventListener('amica:private-view', function () {
     suspended = true;
-    window[disabled] = true;
-    if (loaded && typeof window.gtag === 'function') window.gtag('consent', 'update', {analytics_storage: 'denied'});
-    if (wrap) wrap.hidden = true;
+    if (preferences) preferences.hidden = true;
   });
-  if (choice === 'granted') enable();
-  else window[disabled] = true;
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui, {once: true});
-  else ui();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render, {once:true});
+  else render();
 })();

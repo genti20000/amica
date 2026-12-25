@@ -24,4 +24,4 @@ for (const page of pages) {
   if (!/<\/body>/i.test(html)) throw new Error('Analytics build cannot find body in ' + page);
   await writeFile(file, html.replace(/<\/body>/i, tag + '\n</body>'));
 }
-console.log('Added consent-first AMICA analytics to ' + pages.length + ' public HTML pages.');
+console.log('Added anonymous aggregate AMICA analytics to ' + pages.length + ' public HTML pages.');
