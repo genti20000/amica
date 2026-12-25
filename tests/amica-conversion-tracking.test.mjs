@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const script=readFileSync(new URL('../public/analytics/amica-ga.js',import.meta.url),'utf8');
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
+function environment({choice='granted',url='https://www.amicasoho.com/',session=storage(),local=storage(),referrer='https://www.google.com/search?q=secret'}={}) {
+ const nodes=[],listeners={};
+ const node=()=>({style:{},appendChild(b){nodes.push(b)},addEventListener(n,f){this[n]=f},setAttribute(){},focus(){}});
+ const location=new URL(url);
+ const document={cookie:choice?'amica_analytics_choice='+choice:'',referrer,head:node(),body:node(),readyState:'complete',createElement:node,addEventListener(n,f){listeners[n]=f}};
+ const window={location,crypto:webcrypto,sessionStorage:session,localStorage:local,addEventListener(n,f){listeners[n]=f}};
+ vm.runInNewContext(script,{window,document,URL,URLSearchParams,Set,Date,Number,TextEncoder,Uint8Array,Array,Object,JSON,console});
+ return {window,document,nodes,listeners,session,local,events:()=>Array.from(window.dataLayer||[],x=>Array.from(x)).filter(x=>x[0]==='event'),api:window.amicaAnalytics};
+}
+const id='a2c8155d-1f58-4c29-8d63-de08e7ba5400';
+let n=0;const check=(label,fn)=>{fn();n++;console.log('PASS '+label)};
+const base=environment({url:'https://www.amicasoho.com/?utm_source=google&utm_medium=organic&utm_campaign=gbp_website&email=guest@example.com&order=secret'});
+check('approved measurement ID and one page view',()=>{assert.equal(base.events().length,1);assert.equal(base.events()[0][2].send_to,'G-J0B1QPGFQJ')});
+check('known campaign tags retained; secret parameters/referrer removed',()=>{const p=base.events()[0][2];assert.equal(p.page_location,'https://www.amicasoho.com/?utm_source=google&utm_medium=organic&utm_campaign=gbp_website');assert.equal(p.page_referrer,'https://www.google.com/')});
+check('reject arbitrary campaign values',()=>{const x=environment({url:'https://www.amicasoho.com/?utm_source=somebody&utm_campaign=guest-name'});assert.equal(x.events()[0][2].page_location,'https://www.amicasoho.com/')});
+check('consent absent blocks all events',()=>{const x=environment({choice:''});x.api.bookingStart(true);x.api.bookingSaved('Confirmed',true);x.api.checkoutStarted('dinner',2,id);assert.equal(x.events().length,0)});
+check('denied consent blocks events',()=>{const x=environment({choice:'denied'});x.api.bookingSaved('Confirmed',true);assert.equal(x.events().length,0)});
+check('not on admin/staff/private karaoke/preview pages',()=>{for(const path of ['/admin','/?admin=true','/#admin','/karaoke-booking','/staff-app','/membership/pass'])assert.equal(environment({url:'https://www.amicasoho.com'+path}).api,undefined);assert.equal(environment({url:'https://preview.vercel.app/'}).api,undefined)});
+check('drinks menu tracked',()=>assert.equal(environment({url:'https://www.amicasoho.com/menus/drinks'}).events().length,1));
+check('booking starts deduplicated',()=>{base.api.bookingStart(true);base.api.bookingStart(false);assert.equal(base.events().filter(x=>x[1]==='booking_start').length,1)});
+check('confirmed booking and request separate; failed status no event',()=>{base.api.bookingSaved('Confirmed',true);base.api.bookingSaved('Pending',false);base.api.bookingSaved('Cancelled',false);assert.equal(base.events().filter(x=>x[1]==='booking_confirmed').length,1);assert.equal(base.events().filter(x=>x[1]==='booking_requested').length,1);assert.equal(base.events().filter(x=>x[1]==='booking_confirmed')[0][2].booking_type,'pre_theatre')});
+check('auto-confirmed booking counted as confirmed',()=>{const x=environment();x.api.bookingSaved('Auto-Confirmed',false);assert.equal(x.events().filter(e=>e[1]==='booking_confirmed').length,1)});
+check('booking does not imply revenue',()=>assert.equal(base.events().filter(x=>x[1]==='booking_confirmed')[0][2].value,undefined));
+
+const x=environment();
+await x.api.paidOrder('paid','dinner',2,id);check('old payment link never recorded without checkout marker',()=>assert.equal(x.events().filter(x=>x[1]==='purchase').length,0));
+x.api.checkoutStarted('dinner',2,id);
+check('checkout event correct total and quantity',()=>{const p=x.events().find(x=>x[1]==='begin_checkout')[2];assert.equal(p.value,110);assert.equal(p.currency,'GBP');assert.equal(p.items[0].quantity,2)});
+await x.api.paidOrder('open','dinner',2,id);await x.api.paidOrder('expired','dinner',2,id);await x.api.paidOrder('paid','party',2,id);await x.api.paidOrder('paid','dinner',3,id);await x.api.paidOrder('paid','dinner',2,'b2c8155d-1f58-4c29-8d63-de08e7ba5400');
+check('open, expired, mismatched orders not counted',()=>assert.equal(x.events().filter(x=>x[1]==='purchase').length,0));
+const y=environment({session:x.session,local:x.local,url:'https://www.amicasoho.com/tickets/?order='+id,referrer:'https://checkout.stripe.com/c/pay/secret'});
+await y.api.paidOrder('paid','dinner',2,id);
+check('verified paid return recorded once and transaction ID hashed',()=>{const e=y.events().filter(x=>x[1]==='purchase');assert.equal(e.length,1);assert.equal(e[0][2].value,110);assert.match(e[0][2].transaction_id,/^[a-f0-9]{64}$/);assert.ok(!JSON.stringify(e).includes(id));assert.equal(e[0][2].ignore_referrer,true)});
+await y.api.paidOrder('paid','dinner',2,id);
+check('duplicate return not recorded',()=>assert.equal(y.events().filter(x=>x[1]==='purchase').length,1));
+const z=environment({session:x.session,local:x.local});z.api.checkoutStarted('dinner',2,id);await z.api.paidOrder('paid','dinner',2,id);
+check('persistent duplicate protection after reload',()=>assert.equal(z.events().filter(x=>x[1]==='purchase').length,0));
+const w=environment();w.api.checkoutStarted('party',3,id);w.listeners['amica:private-view']();await w.api.paidOrder('paid','party',3,id);check('private view suspends tracking',()=>assert.equal(w.events().filter(x=>x[1]==='purchase').length,0));
+check('invalid ticket values rejected',()=>{const x=environment();x.api.checkoutStarted('party',11,id);x.api.checkoutStarted('dinner',0,id);x.api.checkoutStarted('dinner',2.5,id);x.api.checkoutStarted('unknown',2,id);assert.equal(x.events().length,1)});
+check('contact event carries only generic method',()=>{const x=environment();x.listeners.click({target:{closest:()=>({href:'https://wa.me/123?text=personal'})}});const e=x.events().find(e=>e[1]==='contact_click');assert.equal(e[2].contact_method,'whatsapp');assert.ok(!JSON.stringify(e).includes('text=personal') && !JSON.stringify(e).includes('wa.me'))});
+check('withdrawal removes checkout marker and stops future events',()=>{const x=environment();x.api.checkoutStarted('dinner',2,id);x.nodes.find(n=>n.textContent==='No thanks').click();assert.equal(x.session.getItem('amica_analytics_nye_checkout'),null);x.api.bookingSaved('Confirmed',false);assert.equal(x.events().filter(e=>e[1]==='booking_confirmed').length,0)});
+console.log(n+' passed');
