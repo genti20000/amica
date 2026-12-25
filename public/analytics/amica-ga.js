@@ -9,7 +9,7 @@
     '/pre-theatre/hadestown', '/pre-theatre/les-miserables',
     '/pre-theatre/moulin-rouge', '/pre-theatre/harry-potter-and-the-cursed-child',
     '/pre-theatre/matilda', '/pre-theatre/beetlejuice', '/menus',
-    '/menus/pre-theatre-set-menu', '/private-hire', '/wine-bar-soho',
+    '/menus/drinks', '/menus/pre-theatre-set-menu', '/private-hire', '/wine-bar-soho',
     '/christmas', '/whats-on-near-amica', '/near-ronnie-scotts',
     '/near-soho-theatre', '/near-outernet-london', '/jazz-night-soho',
     '/pre-show-dining', '/after-show-drinks', '/comedy-night-soho', '/radio'
@@ -30,6 +30,8 @@
   var key = 'amica_analytics_choice';
   var disabled = 'ga-disable-' + id;
   var loaded = false;
+  var once = new Set();
+  var checkoutKey = 'amica_analytics_nye_checkout';
   var suspended = false;
   var wrap = null;
   var choice = '';
@@ -37,7 +39,21 @@
     var match = document.cookie.split('; ').find(function (c) { return c.indexOf(key + '=') === 0; });
     choice = match ? match.slice(key.length + 1) : '';
   } catch (_) {}
-  var getLocation = function () { return window.location.origin + path; };
+  // Only known campaign labels are retained; order IDs, contact and all free-text parameters stay out of GA.
+  var allowedCampaigns = {
+    utm_source: ['google', 'instagram', 'facebook', 'tiktok', 'newsletter', 'chatgpt'],
+    utm_medium: ['organic', 'social', 'referral', 'email', 'cpc'],
+    utm_campaign: ['gbp_website', 'gbp_menu', 'gbp_booking', 'nye_2026', 'pre_theatre', 'private_hire']
+  };
+  var getLocation = function () {
+    var loc = new URL(window.location.origin + path);
+    var query = new URLSearchParams(window.location.search);
+    Object.keys(allowedCampaigns).forEach(function (key) {
+      var value = query.get(key);
+      if (allowedCampaigns[key].indexOf(value) >= 0) loc.searchParams.set(key, value);
+    });
+    return loc.toString();
+  };
   var getReferrer = function () {
     try {
       var r = new URL(document.referrer);
@@ -49,6 +65,7 @@
     page_location: getLocation(),
     page_referrer: getReferrer(),
     page_title: 'AMICA Soho',
+    ignore_referrer: getReferrer() === 'https://checkout.stripe.com/' || getReferrer() === 'https://stripe.com/',
     allow_google_signals: false,
     allow_ad_personalization_signals: false
   };
@@ -76,7 +93,82 @@
     script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
     document.head.appendChild(script);
   }
+  // All events use fixed labels, never form data or raw references.
+  function canTrack() {
+    return choice === 'granted' && loaded && !suspended && !window[disabled] &&
+      typeof window.gtag === 'function';
+  }
+  function send(name, fields) {
+    if (!canTrack()) return false;
+    window.gtag('event', name, Object.assign({send_to: id}, pageParams, fields || {}));
+    return true;
+  }
+  function ticket(kind, quantity) {
+    if (kind !== 'party' && kind !== 'dinner') return null;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > (kind === 'party' ? 10 : 20)) return null;
+    var price = kind === 'dinner' ? 55 : 20;
+    return {currency: 'GBP', value: quantity * price, items: [{
+      item_id: kind === 'dinner' ? 'nye_dinner_2026' : 'nye_party_2026',
+      item_name: kind === 'dinner' ? 'NYE dinner ticket' : 'NYE party ticket',
+      price: price, quantity: quantity
+    }]};
+  }
+  function marker() {
+    try { return JSON.parse(window.sessionStorage.getItem(checkoutKey) || 'null'); } catch (_) { return null; }
+  }
+  window.amicaAnalytics = {
+    bookingStart: function (preTheatre) {
+      if (once.has('booking_start')) return;
+      if (send('booking_start', {booking_type: preTheatre === true ? 'pre_theatre' : 'table'})) once.add('booking_start');
+    },
+    bookingSaved: function (status, preTheatre) {
+      if (status !== 'Confirmed' && status !== 'Auto-Confirmed' && status !== 'Pending') return;
+      // Called only after the reservation endpoint has accepted the booking.
+      send(status === 'Pending' ? 'booking_requested' : 'booking_confirmed',
+        {booking_type: preTheatre === true ? 'pre_theatre' : 'table'});
+    },
+    checkoutStarted: function (kind, quantity, orderId) {
+      var fields = ticket(kind, quantity);
+      if (!fields || !canTrack() || typeof orderId !== 'string' || !/^[a-f0-9-]{36}$/i.test(orderId)) return;
+      try {
+        var previous = marker();
+        if (previous && previous.orderId === orderId) return;
+        window.sessionStorage.setItem(checkoutKey, JSON.stringify({kind: kind, quantity: quantity, orderId: orderId, time: Date.now()}));
+      } catch (_) {}
+      send('begin_checkout', fields);
+    },
+    paidOrder: async function (state, kind, quantity, orderId) {
+      // Require both a recent same-tab checkout and a server-confirmed paid state.
+      // Opening an old paid pass or an emailed link must not generate a new sale.
+      if (state !== 'paid' || !canTrack() || typeof orderId !== 'string' ||
+          !/^[a-z0-9-]{16,80}$/i.test(orderId)) return;
+      var fields = ticket(kind, quantity), m = marker();
+      if (!fields || !m || m.kind !== kind || m.quantity !== quantity || m.orderId !== orderId ||
+          !Number.isFinite(m.time) || Date.now() - m.time < 0 || Date.now() - m.time > 86400000) return;
+      try {
+        var bytes = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('amica-ga-nye:' + orderId));
+        var transaction = Array.from(new Uint8Array(bytes)).map(function (n) {return n.toString(16).padStart(2, '0');}).join('');
+        var k = 'amica_ga_purchase_' + transaction;
+        if (!canTrack() || once.has(k) || window.localStorage.getItem(k)) return;
+        // Fail closed if persistent deduplication is unavailable.
+        window.localStorage.setItem(k, '1');
+        once.add(k);
+        window.sessionStorage.removeItem(checkoutKey);
+        send('purchase', Object.assign({transaction_id: transaction}, fields));
+      } catch (_) {}
+    }
+  };
+  document.addEventListener('click', function (event) {
+    var a = event.target && event.target.closest && event.target.closest('a[href]');
+    if (!a || !canTrack()) return;
+    try {
+      var u = new URL(a.href, window.location.origin);
+      if (u.protocol === 'tel:') send('contact_click', {contact_method: 'phone'});
+      else if (u.hostname === 'wa.me' || u.hostname === 'api.whatsapp.com') send('contact_click', {contact_method: 'whatsapp'});
+    } catch (_) {}
+  });
   function disable() {
+    try { window.sessionStorage.removeItem(checkoutKey); } catch (_) {}
     window[disabled] = true;
     if (loaded && typeof window.gtag === 'function') {
       window.gtag('consent', 'update', {analytics_storage: 'denied'});
@@ -107,7 +199,7 @@
     var heading = document.createElement('strong');
     heading.textContent = 'Analytics preferences';
     var text = document.createElement('p');
-    text.textContent = 'Allow optional analytics cookies to help us understand how our website is used? We do not send booking details to Google.';
+    text.textContent = 'Allow optional analytics cookies to help us understand how our website is used? We measure page visits and completed booking actions without sending your name, contact details or booking reference to Google.';
     text.style.margin = '6px 0 12px';
     var actions = document.createElement('div');
     actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;';

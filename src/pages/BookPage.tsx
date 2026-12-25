@@ -43,6 +43,13 @@ const NYE_DINNER_OCCASION = 'New Year\'s Eve Dinner';
 const NYE_DINNER_DATE = '2026-12-31';
 const NYE_DINNER_PRICE_PENCE = 5500;
 
+// Analytics is optional and never participates in the booking/payment outcome.
+type PublicAnalytics = {
+  bookingStart?: (preTheatre: boolean) => void;
+  bookingSaved?: (status: string, preTheatre: boolean) => void;
+  checkoutStarted?: (kind: 'dinner' | 'party', quantity: number, orderId: string) => void;
+};
+const analytics = () => (window as Window & { amicaAnalytics?: PublicAnalytics }).amicaAnalytics;
 const formatPounds = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(pence / 100);
 
 interface BookPageProps {
@@ -70,6 +77,12 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
       ? PRE_THEATRE_OCCASION
       : 'Casual Dining & Drinks'
   });
+
+  useEffect(() => {
+    if (!isKaraokeBooking) {
+      try { analytics()?.bookingStart?.(formData.specialOccasion === PRE_THEATRE_OCCASION); } catch (_) {}
+    }
+  }, [isKaraokeBooking]);
 
   const showNyeDinnerPrice = !isKaraokeBooking && formData.date === NYE_DINNER_DATE;
   const nyeDateSelected = showNyeDinnerPrice;
@@ -317,6 +330,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
           const destination = new URL(result.url, window.location.origin);
           if(destination.origin !== 'https://checkout.stripe.com' && !(destination.origin === window.location.origin && destination.pathname === '/tickets/'))
             throw new Error('Unable to open Stripe checkout. Please try again.');
+          if (destination.origin === 'https://checkout.stripe.com') {
+            try { analytics()?.checkoutStarted?.('dinner', ticket.quantity, nyeCheckoutAttempt.current!.id); } catch (_) {}
+          }
           window.location.assign(destination.href);
         })
         .catch(error=>setErrorMessage(error instanceof Error ? error.message : 'Unable to open Stripe checkout. Please try again.'))
@@ -350,6 +366,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
     setIsSubmitting(true);
     // Show confirmation only after the server has saved the reservation.
     saveBooking(confirmation, 'table').then((saved) => {
+      try { analytics()?.bookingSaved?.(saved.status || '', saved.formData.specialOccasion === PRE_THEATRE_OCCASION); } catch (_) {}
       onBookingComplete(saved);
     }).catch((error) => {
       setErrorMessage(error instanceof Error ? error.message : 'Reservation could not be saved. Please try again.');

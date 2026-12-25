@@ -46,6 +46,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
       <nav aria-label="Explore AMICA" className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-3 text-sm underline underline-offset-4">
         <a href="/tickets">New Year’s Eve dinner &amp; party tickets</a>
         <a href="/pre-theatre">Pre-theatre dining</a>
+        <a href="/wine-bar-soho">Wine bar &amp; cocktails</a>
         <a href="/menus">Food &amp; drinks menus</a>
         <a href="/menus/drinks">Illustrated drinks menu</a>
         <a href="/private-hire">Private dining &amp; venue hire</a>
