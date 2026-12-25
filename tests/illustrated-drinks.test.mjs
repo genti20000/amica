@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync as read} from 'node:fs';
+import {photos,subjects,photoGeometry,cocktailPhoto} from '../scripts/cocktail-photographs.mjs';
 const dist=read('dist/menus/drinks/index.html','utf8');
 const existing=read('dist/menus/index.html','utf8');
-const simplify=html=>html.replace(/<svg class="glass-art"[\s\S]*?<\/svg><\/svg>/g,'').replace('dish illustrated-dish','dish');
+const simplify=html=>html.replace(/<svg class="glass-art"[\s\S]*?<\/svg>/g,'').replace('dish illustrated-dish','dish');
 const cards=s=>Array.from(s.matchAll(/<article class="dish(?: illustrated-dish)?">[\s\S]*?<\/article>/g),x=>simplify(x[0]));
 test('17 drink illustrations preserve current prices and ingredients',()=>{
  const actual=cards(dist);
@@ -34,4 +35,18 @@ test('all glasses retain the original photo with a consistent frame and subtle p
  assert.equal((dist.match(/href="\/images\/drinks\/illustrated-glasses\.jpg"/g)||[]).length,17);
  assert.equal((dist.match(/<feConvolveMatrix/g)||[]).length,17);
  assert.equal((dist.match(/class="glass-art" aria-hidden="true"/g)||[]).length,17);
+});
+
+test('all original glass bounds are centered with one isotropic scale and full crop',()=>{
+ for(const name of Object.keys(photos)){
+  const {x,y,w,h,cx,cy,scale,tx,ty}=photoGeometry(name);
+  const [gx,gy,gw,gh]=subjects[name];
+  assert.ok(gx>=x&&gy>=y&&gx+gw<=x+w&&gy+gh<=y+h,name);
+  assert.ok(Math.abs(cx*scale+tx-90)<1e-7,name);
+  assert.ok(Math.abs(cy*scale+ty-75)<1e-7,name);
+  assert.ok(x*scale+tx>=3.99 && (x+w)*scale+tx<=176.01,name);
+  assert.ok(y*scale+ty>=3.99 && (y+h)*scale+ty<=146.01,name);
+  assert.match(cocktailPhoto(name),/preserveAspectRatio="xMidYMid meet"/);
+  assert.match(cocktailPhoto(name),/scale\([\d.]+\)/);
+ }
 });
