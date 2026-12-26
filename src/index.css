@@ -770,3 +770,6 @@ button[aria-pressed=true] .slide-dot{background:#ffde8e}
 @media(prefers-reduced-motion:reduce){.amica-slide{transition:none}}
 
 .amica-drinks-direct{max-width:calc(100% - 112px);margin:auto;width:100%;min-height:44px;font-size:12px;letter-spacing:.06em;}
+
+.amica-nye-slide-link{position:relative}
+.amica-nye-sales-closed{position:absolute;bottom:0;left:0;right:0;z-index:5;padding:12px 10px;text-align:center;background:#180307;color:#ffe2a7;border-top:1px solid #dfbe7b;font-size:clamp(10px,2vw,16px);font-weight:800;letter-spacing:.06em;line-height:1.35}

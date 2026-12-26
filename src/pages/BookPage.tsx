@@ -231,7 +231,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
         serviceInstant(formData.date, slot) >= availabilityNow + cutoffMs)
     : [];
   const mainTimeUnavailable = !isKaraokeBooking && !mainAvailableSlots.includes(formData.timeSlot);
-  const bookingSelectionUnavailable = isClosedDay || (isKaraokeBooking ? isSelectedDateBlocked : mainTimeUnavailable);
+  const bookingSelectionUnavailable = nyeDateSelected || isClosedDay || (isKaraokeBooking ? isSelectedDateBlocked : mainTimeUnavailable);
   const fullDayClosure = !isKaraokeBooking && relevantBlocks.some(b => b.blocked_date === formData.date && isFullDay(b));
 
   // Calendar Grid Calculation for Pop-up Picker
@@ -301,6 +301,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting || roomUnavailable) return;
+    if (nyeDateSelected) { setErrorMessage('NYE dinner ticket sales are closed. Party tickets are available from 10pm.'); return; }
     setErrorMessage(null);
 
     if (!formData.name.trim() || !formData.phone.trim()) return;
@@ -407,8 +408,8 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
         {showNyeDinnerPrice && (
           <section aria-label="New Year’s Eve dinner pricing" className="relative rounded-xl border border-[#DFBE7B]/60 bg-[#2D1118] p-4 font-sans">
-            <p className="text-base font-semibold text-[#FFEAA7]">New Year’s Eve dinner · {formatPounds(NYE_DINNER_PRICE_PENCE)} per person</p>
-            <p className="mt-1 text-sm text-[#FDFBF7]/90">Three courses and a glass of Champagne, plus party entry. Choose a table time and pay through Stripe to confirm your dinner and table.</p>
+            <p className="text-base font-semibold text-[#FFEAA7]">New Year’s Eve dinner ticket sales are closed</p>
+            <p className="mt-1 text-sm text-[#FDFBF7]/90">£20 party-only tickets are available from 10pm. Existing dinner bookings remain unchanged.</p>
             <p className="mt-2 text-sm"><a className="text-[#FFEAA7] underline" href="/tickets?kind=party#amica-group-tickets">Party only · £20</a> <span aria-hidden="true"> · </span> <a className="text-[#FFEAA7] underline" href="/tickets?kind=dinner#amica-group-tickets">Pay for an existing dinner reservation</a></p>
           </section>
         )}
@@ -586,7 +587,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                   const isSelected = cell.dateStr === formData.date;
                   const isPast = cell.dateStr < todayStr;
                   const isClosedSchedule = !isTableServiceDate(cell.dateStr, specialOpenings);
-                  const isBlocked = relevantBlocks.some((b) => b.blocked_date === cell.dateStr && isFullDay(b));
+                  const isBlocked = (!isKaraokeBooking && cell.dateStr === NYE_DINNER_DATE) || relevantBlocks.some((b) => b.blocked_date === cell.dateStr && isFullDay(b));
 
                   return (
                     <button
@@ -897,7 +898,9 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
                 <Ban className="w-4 h-4" />
                 <span>Closed on Selected Date</span>
               </>
-            ) : bookingSelectionUnavailable ? (
+            ) : nyeDateSelected ? (<>
+                <Ban className="w-4 h-4" /><span>Dinner sales closed</span>
+              </>) : bookingSelectionUnavailable ? (
               <>
                 <Ban className="w-4 h-4" />
                 <span>{!isKaraokeBooking && !availabilityReady ? 'Checking availability' : !isKaraokeBooking && mainAvailableSlots.length ? 'Select a time' : 'Unavailable'}</span>
@@ -913,7 +916,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
 
           <div className="flex items-center justify-center gap-1 text-[10px] text-[#DFBE7B]/70 font-sans text-center">
             <ShieldCheck className="w-3.5 h-3.5 text-[#DFBE7B]" />
-            <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : showNyeDinnerPrice ? 'Secure Stripe checkout · Table and dinner tickets confirmed after payment' : 'Tables reserved for 2 hours · No deposit required'}</span>
+            <span>{isKaraokeBooking ? 'Secure Stripe checkout · Room confirmed after successful payment' : showNyeDinnerPrice ? 'Dinner sales closed · Party tickets from 10pm' : 'Tables reserved for 2 hours · No deposit required'}</span>
           </div>
           </>
           )}

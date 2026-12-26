@@ -97,7 +97,7 @@ END:VCALENDAR`;
         {!isKaraokeBooking && isConfirmed && formData.date === '2026-12-31' && formData.specialOccasion === "New Year's Eve Dinner" && (
           <div className="mb-4 rounded-lg border border-[#DFBE7B]/40 p-3 text-sm">
             <p>Table reserved. Your dinner tickets are not paid yet. Keep reference <strong>{bookingId}</strong>.</p>
-            <a href="/tickets?kind=dinner#amica-group-tickets" className="mt-2 inline-block font-bold text-[#FFE2A7] underline">Pay for NYE dinner tickets</a>
+            <a href="/tickets#dinner" className="mt-2 inline-block font-bold text-[#FFE2A7] underline">Dinner ticket sales closed — contact AMICA about your booking</a>
           </div>
         )}
         {/* Close Button */}

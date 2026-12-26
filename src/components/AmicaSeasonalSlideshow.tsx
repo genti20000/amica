@@ -30,16 +30,18 @@ export function AmicaSeasonalSlideshow(){
  onFocusCapture={()=>setInteracting(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setInteracting(false)}}>
   <div className="amica-slide-stage">
    {seasonal&&<div className={'amica-slide amica-slide-poster'+(showPoster?' is-active':'')} aria-hidden={!showPoster} inert={!showPoster}>
-    <a className="amica-nye-slide-link amica-poster-slide-link" href="/tickets" aria-label="AMICA New Year’s Eve poster. Dinner £55, party £20. View tickets.">
-     <img width={1056} height={1489} src="/images/amica-nye-original-2026.jpg" alt="AMICA Soho New Year’s Eve Party, Thursday 31 December 2026. Dinner £55, party £20, party tables from £300 minimum spend, private karaoke £1,000 for up to 16 guests. Tables and karaoke WhatsApp +44 7459 959699." fetchPriority="high"/>
+    <a className="amica-nye-slide-link amica-poster-slide-link" href="/tickets" aria-label="AMICA New Year’s Eve poster. Dinner sales closed. £20 party tickets from 10pm.">
+     <img width={1056} height={1489} src="/images/amica-nye-original-2026.jpg" alt="AMICA Soho New Year’s Eve Party, Thursday 31 December 2026. Dinner sales closed; £20 party tickets from 10pm." fetchPriority="high"/>
+     <span className="amica-nye-sales-closed">DINNER SALES CLOSED · £20 PARTY TICKETS FROM 10PM</span>
     </a>
    </div>}
    {seasonal&&<div className={'amica-slide amica-slide-nye'+(showNye?' is-active':'')} aria-hidden={!showNye} inert={!showNye}>
-    <a className="amica-nye-slide-link" href="/tickets" aria-label="New Year’s Eve, 31 December: dinner and party £55, party only £20. Choose your adventure.">
-      <img className="amica-nye-slide-desktop" width={1536} height={864} src="/images/amica-wonderland-home.jpg" alt="You’re invited. Down the Rabbit Hole. AMICA Soho, 31 December 2026. Dinner and party £55, party only £20." fetchPriority="low"/>
+    <a className="amica-nye-slide-link" href="/tickets" aria-label="New Year’s Eve, 31 December: £20 party tickets from 10pm. Dinner sales closed.">
+      <img className="amica-nye-slide-desktop" width={1536} height={864} src="/images/amica-wonderland-home.jpg" alt="You’re invited. Down the Rabbit Hole. AMICA Soho, 31 December 2026. Dinner sales closed; £20 party tickets from 10pm." fetchPriority="low"/>
+      <span className="amica-nye-sales-closed">DINNER SALES CLOSED · £20 PARTY TICKETS FROM 10PM</span>
       <div className="amica-nye-slide-mobile">
        <div className="amica-nye-mobile-art" aria-hidden="true"><img width={1536} height={864} src="/images/amica-wonderland-home.jpg" alt=""/></div>
-       <div className="amica-nye-mobile-copy"><span>AMICA SOHO · 31 DEC 2026</span><strong>You’re invited.</strong><em>Down the Rabbit Hole</em><p>Dinner &amp; party £55 · Party only £20</p><span className="amica-nye-mobile-btn">Choose your adventure ↗</span></div>
+       <div className="amica-nye-mobile-copy"><span>AMICA SOHO · 31 DEC 2026</span><strong>You’re invited.</strong><em>Down the Rabbit Hole</em><p>Party £20 · From 10pm · Dinner sales closed</p><span className="amica-nye-mobile-btn">Choose your adventure ↗</span></div>
       </div>
     </a>
    </div>}
