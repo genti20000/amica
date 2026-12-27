@@ -380,6 +380,11 @@
   "installCommand": "npm ci",
   "redirects": [
     {
+      "source": "/menus/amica-christmas-set-menu.pdf",
+      "destination": "/menus",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {

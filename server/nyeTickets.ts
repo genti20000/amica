@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { db, transaction, createReservation, logAudit, BookingValidationError } from './db.js';
+import { checkoutOriginAllowed, remainingPartyCapacity } from './nyeCapacity.js';
 import { isKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 const event = 'nye-2026';
@@ -88,6 +89,14 @@ async function reconcileDue(){
   }));
 }
 const countSql = "select kind,coalesce(sum(qty),0)::int n from amica_tickets.orders where event_key=$1 and state in ('creating','open','paid') group by kind";
+const occupancySql = `with ticketed as (
+          select booking_ref,sum(qty)::int covers from amica_tickets.orders
+          where event_key=$1 and state in ('creating','open','paid') group by booking_ref
+        )
+        select coalesce(sum(greatest(0,r.guests-coalesce(t.covers,0))),0)::int extra,
+          coalesce(sum(greatest(0,r.guests-coalesce(t.covers,0))) filter (where r.booking_id=$3),0)::int covering
+        from public.reservations r left join ticketed t on t.booking_ref=r.booking_id
+        where r.reservation_date=$2 and r.status in ('Confirmed','Auto-Confirmed','Pending','Pending Payment','Seated')`;
 function stock(a:any, counts:Array<{kind:Kind;n:number}>){
   const used=Object.fromEntries(counts.map(x=>[x.kind,x.n]));
   // Both ticket types include an admission. Dinner must never add seats on top of
@@ -104,7 +113,7 @@ function replyError(res:Response,e:unknown){
   return res.status(503).json({error:'Ticket checkout is temporarily unavailable. Please try again.'});
 }
 function sameSite(req:Request) {
-  if(req.headers.origin && req.headers.origin!==origin) throw new TicketIssue(403,'Invalid ticket checkout origin.');
+  if(!checkoutOriginAllowed(req.headers.origin)) throw new TicketIssue(403,'Invalid ticket checkout origin.');
   if(!req.is('application/json')) throw new TicketIssue(415,'Expected a JSON request.');
 }
 export function installNyeTickets(app:Express) {
@@ -112,7 +121,17 @@ export function installNyeTickets(app:Express) {
     try{
       const a=(await db.query('select * from amica_tickets.allocation where event_key=$1',[event])).rows[0];
       if(Date.now()<saleEnds && (a?.party_enabled||a?.dinner_enabled))await reconcileDue();
-      res.json({available:Date.now()<saleEnds?stock(a,(await db.query(countSql,[event])).rows):{party:0,dinner:0},enabled:{party:Boolean(a?.party_enabled),dinner:Boolean(a?.dinner_enabled)}});
+      let available={party:0,dinner:0};
+      if(Date.now()<saleEnds){
+        const counts=(await db.query(countSql,[event])).rows;
+        available=stock(a,counts);
+        if(available.party>0){
+          const occupancy=(await db.query(occupancySql,[event,eventDate,''])).rows[0];
+          const soldOrHeld=counts.reduce((n,row)=>n+row.n,0)+(a.legacy_party||0)+(a.legacy_dinner||0);
+          available.party=remainingPartyCapacity(available.party,soldOrHeld,occupancy.extra);
+        }
+      }
+      res.set('Cache-Control','no-store').json({available,enabled:{party:Boolean(a?.party_enabled),dinner:Boolean(a?.dinner_enabled)}});
     }catch(e){replyError(res,e);}
   });
   app.post('/api/nye/checkout',async(req,res)=>{
@@ -154,14 +173,7 @@ export function installNyeTickets(app:Express) {
         // Keep the existing shared ticket budget, and conservatively count all
         // current NYE reservations against the venue limit. Existing dinner
         // tables are counted only once when their tickets are purchased.
-        const occupancy=(await c.query(`with ticketed as (
-          select booking_ref,sum(qty)::int covers from amica_tickets.orders
-          where event_key=$1 and state in ('creating','open','paid') group by booking_ref
-        )
-        select coalesce(sum(greatest(0,r.guests-coalesce(t.covers,0))),0)::int extra,
-          coalesce(sum(greatest(0,r.guests-coalesce(t.covers,0))) filter (where r.booking_id=$3),0)::int covering
-        from public.reservations r left join ticketed t on t.booking_ref=r.booking_id
-        where r.reservation_date=$2 and r.status in ('Confirmed','Auto-Confirmed','Pending','Pending Payment','Seated')`,
+        const occupancy=(await c.query(occupancySql,
         [event,eventDate,kind==='dinner'&&!newDinner?booking:''])).rows[0];
         const soldOrHeld=counts.reduce((n,row)=>n+row.n,0)+(a.legacy_party||0)+(a.legacy_dinner||0);
         if(soldOrHeld+occupancy.extra+quantity-Math.min(quantity,occupancy.covering)>80)

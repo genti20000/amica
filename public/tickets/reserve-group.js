@@ -27,10 +27,10 @@
      const a=await api('/api/nye/availability');
      stock=a.available;
      const ep=a.enabled||{};
-     const fallback=document.querySelector('[data-party-legacy]');
+     const partyStatus=document.querySelector('[data-party-status]');
      const partyGroup=document.querySelector('[data-party-group]');
-     if(fallback)fallback.hidden=!!ep.party;
-     if(partyGroup)partyGroup.hidden=!ep.party;
+     if(partyGroup)partyGroup.hidden=!ep.party || stock.party===0;
+     if(partyStatus)partyStatus.textContent=ep.party&&stock.party>0?'£20 party tickets available.':'No further party tickets are currently available online.';
      if(!ep.party&&!ep.dinner&&!order){
        if(preferred){box.hidden=false;form.hidden=true;set('Group ticket checkout is not currently available.');}
        return;

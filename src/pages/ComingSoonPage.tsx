@@ -9,14 +9,6 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
       <h1 className="sr-only">AMICA Soho — 23 Frith Street</h1>
       <AmicaSeasonalSlideshow />
       <div className="amica-entrance-actions">
-      <div className="amica-christmas-menu">
-        <a href="/menus/amica-christmas-set-menu.pdf" target="_blank" rel="noopener noreferrer"
-          aria-label="Christmas Menu (PDF, opens in a new tab)"
-          aria-describedby="christmas-preorder-note" className="amica-christmas-link">
-          Christmas Menu
-        </a>
-        <p id="christmas-preorder-note">Pre-order only</p>
-      </div>
       <nav aria-label="Social links and food menu" className="amica-landing-social">
             <a href="https://instagram.com/amicasoho" target="_blank" rel="noopener noreferrer" aria-label="AMICA Soho on Instagram" className="amica-social-link">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
