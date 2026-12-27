@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { db, transaction, createReservation, logAudit, BookingValidationError } from './db.js';
-import { checkoutOriginAllowed, remainingPartyCapacity } from './nyeCapacity.js';
+import { checkoutOriginAllowed, verifiedPartyCapacity } from './nyeCapacity.js';
 import { isKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 const event = 'nye-2026';
@@ -89,6 +89,11 @@ async function reconcileDue(){
   }));
 }
 const countSql = "select kind,coalesce(sum(qty),0)::int n from amica_tickets.orders where event_key=$1 and state in ('creating','open','paid') group by kind";
+const rosterSql = `select md5(coalesce(string_agg(concat_ws('|',booking_id,guests,reservation_date,time_slot,duration_minutes,seating_area,status),chr(10) order by booking_id),'')) as fingerprint from public.reservations where (reservation_date='2026-12-31' or (reservation_date='2027-01-01' and time_slot<'04:00')) and status in ('Confirmed','Auto-Confirmed','Pending','Pending Payment','Seated')`;
+function partyCapacity(a:any,counts:Array<{kind:Kind;n:number}>,stock:number,extra:number,roster:string) {
+  const party=counts.find(c=>c.kind==='party')?.n??0, dinner=counts.find(c=>c.kind==='dinner')?.n??0;
+  return verifiedPartyCapacity(stock,party+dinner+(a.legacy_party||0)+(a.legacy_dinner||0),extra,roster,party,dinner,a.legacy_party||0,a.legacy_dinner||0);
+}
 const occupancySql = `with ticketed as (
           select booking_ref,sum(qty)::int covers from amica_tickets.orders
           where event_key=$1 and state in ('creating','open','paid') group by booking_ref
@@ -127,8 +132,8 @@ export function installNyeTickets(app:Express) {
         available=stock(a,counts);
         if(available.party>0){
           const occupancy=(await db.query(occupancySql,[event,eventDate,''])).rows[0];
-          const soldOrHeld=counts.reduce((n,row)=>n+row.n,0)+(a.legacy_party||0)+(a.legacy_dinner||0);
-          available.party=remainingPartyCapacity(available.party,soldOrHeld,occupancy.extra);
+          const roster=(await db.query(rosterSql)).rows[0]?.fingerprint;
+          available.party=partyCapacity(a,counts,available.party,occupancy.extra,roster);
         }
       }
       res.set('Cache-Control','no-store').json({available,enabled:{party:Boolean(a?.party_enabled),dinner:Boolean(a?.dinner_enabled)}});
@@ -176,7 +181,11 @@ export function installNyeTickets(app:Express) {
         const occupancy=(await c.query(occupancySql,
         [event,eventDate,kind==='dinner'&&!newDinner?booking:''])).rows[0];
         const soldOrHeld=counts.reduce((n,row)=>n+row.n,0)+(a.legacy_party||0)+(a.legacy_dinner||0);
-        if(soldOrHeld+occupancy.extra+quantity-Math.min(quantity,occupancy.covering)>80)
+        if(kind==='party'){
+          const roster=(await c.query(rosterSql)).rows[0]?.fingerprint;
+          if(quantity>partyCapacity(a,counts,stock(a,counts).party,occupancy.extra,roster))
+            throw new TicketIssue(409,'There is not enough remaining event capacity for this order.');
+        }else if(soldOrHeld+occupancy.extra+quantity-Math.min(quantity,occupancy.covering)>80)
           throw new TicketIssue(409,'There is not enough remaining event capacity for this order.');
         let tableTime:string|null=null;
         if(newDinner){
