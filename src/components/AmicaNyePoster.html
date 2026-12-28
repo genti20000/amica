@@ -1,0 +1,157 @@
+<!-- AMICA Soho · New Year's Eve poster section. Paste this whole block where the section should appear.
+     Asset paths assume the folder /nye-poster/ on the site (fonts/ and img/ inside it). See PUBLISH.md. -->
+<style>
+@font-face{font-family:"Amica Cinzel";src:url("/nye-poster/fonts/cinzel-var.woff2") format("woff2");font-weight:400 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Amica Cormorant";src:url("/nye-poster/fonts/cormorant-garamond-var.woff2") format("woff2");font-weight:300 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Amica Cormorant";src:url("/nye-poster/fonts/cormorant-garamond-italic-var.woff2") format("woff2");font-weight:300 700;font-style:italic;font-display:swap}
+.anp,.anp *{box-sizing:border-box}
+.anp{--gold:#c79a50;--gold-soft:#f0d59b;--gold-pale:#f8e3b0;--cream:#f4e8d2;
+  position:relative;width:100%;margin:0;padding:clamp(28px,5vw,64px) clamp(10px,3vw,32px);
+  background:#000;color:var(--cream);font-family:"Amica Cormorant","Cormorant Garamond",Georgia,serif;
+  text-align:center;line-height:1.3;-webkit-font-smoothing:antialiased}
+.anp a{color:inherit;text-decoration:none}
+.anp-card{position:relative;max-width:1040px;margin:0 auto;padding:clamp(34px,5.2vw,64px) clamp(16px,4.6vw,60px) clamp(30px,4vw,52px);
+  background:radial-gradient(ellipse 72% 44% at 50% 42%,#1f0205 0%,#170104 48%,#0b0102 100%);
+  border:1px solid #c79a50;outline:1px solid rgba(199,154,80,.55);outline-offset:-9px}
+.anp-corner{position:absolute;width:clamp(34px,5vw,58px);height:clamp(34px,5vw,58px);pointer-events:none}
+.anp-corner svg{display:block;width:100%;height:100%}
+.anp-corner.tl{top:9px;left:9px}.anp-corner.tr{top:9px;right:9px;transform:scaleX(-1)}
+.anp-corner.bl{bottom:9px;left:9px;transform:scaleY(-1)}.anp-corner.br{bottom:9px;right:9px;transform:scale(-1,-1)}
+.anp-inner{position:relative;max-width:900px;margin:0 auto}
+.anp-logo{display:block;width:clamp(64px,8vw,92px);height:auto;margin:0 auto clamp(14px,2vw,22px)}
+.anp-title{margin:0;font-family:"Amica Cinzel",Cinzel,serif;font-weight:500;font-size:clamp(38px,7.4vw,84px);line-height:1.05;
+  letter-spacing:.015em;background:linear-gradient(180deg,#fbeec6 0%,#e2bd77 50%,#b98a43 62%,#f1d79c 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.anp-wond{margin:clamp(6px,1vw,10px) 0 0;font-style:italic;font-weight:500;font-size:clamp(22px,3.2vw,36px);line-height:1.1;color:#f2d9a3}
+.anp-date{margin:clamp(10px,1.4vw,16px) 0 0;font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;font-size:clamp(12px,1.45vw,17px);
+  letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;color:var(--cream)}
+.anp-art{display:block;width:min(100%,600px);height:auto;margin:clamp(6px,1vw,12px) auto 0;
+  -webkit-mask-image:linear-gradient(#0000 0%,#000 9%,#000 86%,#0000 100%),linear-gradient(90deg,#0000 0%,#000 10%,#000 90%,#0000 100%);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(#0000 0%,#000 9%,#000 86%,#0000 100%),linear-gradient(90deg,#0000 0%,#000 10%,#000 90%,#0000 100%);
+  mask-composite:intersect;mix-blend-mode:lighten}
+.anp-rule{display:flex;align-items:center;justify-content:center;gap:10px;margin:clamp(4px,1vw,10px) 0 clamp(18px,2.4vw,28px)}
+.anp-rule span{flex:1 1 0;height:1px;background:linear-gradient(90deg,rgba(199,154,80,0),#c79a50)}
+.anp-rule span+b+span{background:linear-gradient(90deg,#c79a50,rgba(199,154,80,0))}
+.anp-rule i,.anp-rule b{display:block;width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,#f3dca4,#a87a36);flex:none}
+.anp-rule b{width:11px;height:11px}
+.anp-offers{display:grid;grid-template-columns:.96fr 1.18fr 1.3fr 1.22fr;margin:0;padding:0;list-style:none}
+.anp-offer{display:flex;flex-direction:column;align-items:center;padding:4px clamp(6px,1.2vw,14px) 6px;border-left:1px solid rgba(185,141,75,.75);min-width:0}
+.anp-offer:first-child{border-left:0}
+.anp-offer h3{margin:0;font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;font-size:clamp(15px,1.75vw,21px);letter-spacing:.05em;
+  line-height:1.15;color:var(--gold-soft);text-transform:uppercase;white-space:nowrap}
+.anp-price{margin:clamp(6px,.8vw,10px) 0 0;font-family:"Amica Cinzel",Cinzel,serif;font-weight:500;font-size:clamp(34px,4.4vw,54px);
+  line-height:1.1;color:#fbf0d6;white-space:nowrap}
+.anp-price .anp-amt{position:relative}
+.anp-price small{position:absolute;right:100%;bottom:.2em;margin-right:.3em;font-family:"Amica Cormorant","Cormorant Garamond",serif;
+  font-style:italic;font-weight:500;font-size:.42em;line-height:1;color:#e8cd95}
+.anp-sub{margin:2px 0 clamp(10px,1.2vw,16px);font-style:italic;font-weight:500;font-size:clamp(15px,1.55vw,19px);line-height:1.2;color:#e8cd95}
+.anp-lines{margin:0;padding:0;list-style:none;font-weight:600;font-size:clamp(15px,1.5vw,19px);line-height:1.32;color:var(--cream)}
+.anp-lines li{margin:0}
+@media (min-width:900px){.anp-lines li{white-space:nowrap}}
+.anp-btn{display:inline-flex;align-items:center;justify-content:center;margin-top:auto;padding:9px 16px 8px;min-width:150px;
+  border:1px solid #c79a50;font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;font-size:12.5px;letter-spacing:.14em;text-indent:.14em;
+  text-transform:uppercase;color:var(--gold-pale);line-height:1.2;transition:background .2s,color .2s}
+.anp a.anp-btn:hover,.anp a.anp-btn:focus-visible{background:linear-gradient(180deg,#f3dca4,#c79a50);color:#1a0506;outline:none}
+.anp a:focus-visible{outline:2px solid #f3dca4;outline-offset:3px}
+.anp-wa{display:block;margin:clamp(26px,3.4vw,40px) 0 0;padding:clamp(14px,1.8vw,20px) 8px clamp(12px,1.6vw,18px);
+  border-top:1px solid #c79a50;border-bottom:1px solid #c79a50;position:relative}
+.anp-wa::before,.anp-wa::after{content:"";position:absolute;left:0;right:0;height:1px;background:#a87a36;opacity:.8}
+.anp-wa::before{top:4px}.anp-wa::after{bottom:4px}
+.anp-wa-label{display:flex;align-items:center;justify-content:center;gap:.55em;font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;
+  font-size:clamp(12px,1.5vw,17px);letter-spacing:.16em;text-indent:.16em;text-transform:uppercase;color:var(--gold-soft);line-height:1.2}
+.anp-wa-label svg{width:1.35em;height:1.35em;flex:none;display:block}
+.anp-wa-num{display:block;margin-top:clamp(6px,.8vw,10px);font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;
+  font-size:clamp(28px,4.6vw,52px);letter-spacing:.04em;line-height:1.1;color:var(--gold-pale);white-space:nowrap}
+.anp a.anp-wa:hover .anp-wa-num{color:#fdf3d2;text-shadow:0 0 18px rgba(240,213,155,.35)}
+.anp-strip{margin:clamp(18px,2.4vw,28px) 0 0;font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;font-size:clamp(11.5px,1.35vw,16px);
+  letter-spacing:.1em;line-height:1.9;color:#f3dba6;text-transform:uppercase}
+.anp-strip span{display:inline-block;white-space:nowrap}
+.anp-strip i{font-style:normal;color:#b98d4b;padding:0 .55em;font-size:.8em;vertical-align:.08em}
+.anp-foot{margin:clamp(18px,2.4vw,28px) 0 0}
+.anp-tickets{margin:0;font-family:"Amica Cinzel",Cinzel,serif;font-weight:600;font-size:clamp(13px,1.55vw,18px);letter-spacing:.03em;
+  text-transform:uppercase;color:#f3dba6;line-height:1.4}
+.anp-tickets a{border-bottom:1px solid rgba(199,154,80,.6)}
+.anp-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 16px;margin:clamp(14px,1.8vw,20px) 0 0}
+.anp-btns .anp-btn{margin:0;width:230px}
+.anp-addr{margin:clamp(14px,1.8vw,20px) 0 0;font-weight:600;font-size:clamp(14px,1.4vw,17px);color:var(--cream)}
+.anp-small{margin:4px 0 0;font-weight:600;font-size:clamp(12.5px,1.15vw,14.5px);color:#dcc7a0}
+@media (max-width:899px){
+  .anp-offers{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:clamp(22px,4vw,32px)}
+  .anp-offer:nth-child(3){border-left:0}
+  .anp-offer:nth-child(n+3){border-top:1px solid rgba(185,141,75,.55);padding-top:clamp(18px,3.4vw,26px)}
+  .anp-offers::before{content:none}
+  .anp-offer h3{white-space:normal}
+}
+@media (max-width:420px){
+  .anp-offer h3{font-size:14px;letter-spacing:.03em}
+  .anp-wa-label{letter-spacing:.1em;text-indent:.1em}
+  .anp-card{padding-left:12px;padding-right:12px}
+  .anp-offer{padding-left:6px;padding-right:6px}
+  .anp-btn{min-width:0;width:100%;max-width:170px;padding-left:8px;padding-right:8px;letter-spacing:.1em;text-indent:.1em}
+  .anp-btns .anp-btn{width:min(100%,270px);max-width:270px}
+}
+@media (max-width:359px){
+  .anp-title{font-size:34px}
+  .anp-wa-label{flex-wrap:wrap}
+  .anp-offers{grid-template-columns:1fr;row-gap:0}
+  .anp-offer{border-left:0;padding:18px 4px;border-top:1px solid rgba(185,141,75,.6)}
+  .anp-offer:first-child{border-top:0;padding-top:4px}
+  .anp-btn{max-width:220px}
+}
+</style>
+<section class="anp" id="amica-nye-poster" aria-labelledby="anp-title">
+  <div class="anp-card">
+    <span class="anp-corner tl" aria-hidden="true"><svg viewBox="0 0 40 40"><defs><linearGradient id="anp-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a87a36"/><stop offset=".3" stop-color="#f3dca4"/><stop offset=".55" stop-color="#c79a50"/><stop offset=".8" stop-color="#f6e3b2"/><stop offset="1" stop-color="#a27431"/></linearGradient></defs><g fill="none" stroke="url(#anp-g)"><path d="M0 11A11 11 0 0 0 11 0" stroke-width=".8"/><path d="M0 16A16 16 0 0 0 16 0" stroke-width=".8"/><path d="M0 21A21 21 0 0 0 21 0" stroke-width="1.3"/></g><path d="M0 0L14 14M0 0L6 19M0 0L19 6" stroke="url(#anp-g)" stroke-width=".7"/></svg></span>
+    <span class="anp-corner tr" aria-hidden="true"><svg viewBox="0 0 40 40"><g fill="none" stroke="url(#anp-g)"><path d="M0 11A11 11 0 0 0 11 0" stroke-width=".8"/><path d="M0 16A16 16 0 0 0 16 0" stroke-width=".8"/><path d="M0 21A21 21 0 0 0 21 0" stroke-width="1.3"/></g><path d="M0 0L14 14M0 0L6 19M0 0L19 6" stroke="url(#anp-g)" stroke-width=".7"/></svg></span>
+    <span class="anp-corner bl" aria-hidden="true"><svg viewBox="0 0 40 40"><g fill="none" stroke="url(#anp-g)"><path d="M0 11A11 11 0 0 0 11 0" stroke-width=".8"/><path d="M0 16A16 16 0 0 0 16 0" stroke-width=".8"/><path d="M0 21A21 21 0 0 0 21 0" stroke-width="1.3"/></g><path d="M0 0L14 14M0 0L6 19M0 0L19 6" stroke="url(#anp-g)" stroke-width=".7"/></svg></span>
+    <span class="anp-corner br" aria-hidden="true"><svg viewBox="0 0 40 40"><g fill="none" stroke="url(#anp-g)"><path d="M0 11A11 11 0 0 0 11 0" stroke-width=".8"/><path d="M0 16A16 16 0 0 0 16 0" stroke-width=".8"/><path d="M0 21A21 21 0 0 0 21 0" stroke-width="1.3"/></g><path d="M0 0L14 14M0 0L6 19M0 0L19 6" stroke="url(#anp-g)" stroke-width=".7"/></svg></span>
+    <div class="anp-inner">
+      <img class="anp-logo" src="/nye-poster/img/amica-logo.webp" width="497" height="520" alt="Amica" loading="lazy" decoding="async">
+      <h2 class="anp-title" id="anp-title">New Year’s Eve</h2>
+      <p class="anp-wond">AMICA’s Wonderland</p>
+      <p class="anp-date">Thursday 31 December 2026</p>
+      <img class="anp-art" src="/nye-poster/img/amica-nye-rabbit.webp" width="1100" height="1066" alt="The White Rabbit in a velvet jacket and red bow tie holds a pocket watch and a glass of Champagne in front of a gold chequerboard, surrounded by playing cards and confetti." loading="lazy" decoding="async">
+      <div class="anp-rule" aria-hidden="true"><i></i><span></span><b></b><span></span><i></i></div>
+      <ul class="anp-offers">
+        <li class="anp-offer">
+          <h3>The Dinner · Sales closed</h3>
+          <p class="anp-price"><span class="anp-amt">£55</span></p>
+          <p class="anp-sub">per person</p>
+          <ul class="anp-lines"><li>Three-course dinner</li><li>Glass of Champagne</li><li>For existing confirmed diners</li><li>Party entry included</li></ul>
+        </li>
+        <li class="anp-offer">
+          <h3>The Party</h3>
+          <p class="anp-price"><span class="anp-amt">£20</span></p>
+          <p class="anp-sub">per person</p>
+          <ul class="anp-lines"><li>Entry from 10pm</li><li>Bubbly reception until 11pm</li><li>DJ until 3am</li><li>Over 21s only</li></ul>
+        </li>
+        <li class="anp-offer">
+          <h3>Party Tables</h3>
+          <p class="anp-price"><span class="anp-amt"><small>from</small>£300</span></p>
+          <p class="anp-sub">minimum spend</p>
+          <ul class="anp-lines"><li>For 4 to 8 guests</li><li>Premium bottle of spirit</li><li>Mixers included</li><li>Free party entry</li></ul>
+        </li>
+        <li class="anp-offer">
+          <h3>Private Karaoke</h3>
+          <p class="anp-price"><span class="anp-amt">£1,000</span></p>
+          <p class="anp-sub">for up to 16 guests</p>
+          <ul class="anp-lines"><li>£600 food &amp; bar tab included</li><li>Prosecco on arrival</li><li>Sharing platters</li><li>Party entry included</li></ul>
+        </li>
+      </ul>
+      <a class="anp-wa" href="https://wa.me/447459959699" target="_blank" rel="noopener noreferrer" aria-label="Tables and karaoke: WhatsApp +44 7459 959699 (opens in a new tab)">
+        <span class="anp-wa-label"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#f0d59b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.9a9 9 0 0 0-7.75 13.57L3.1 20.9l4.55-1.12A9 9 0 1 0 12 2.9z"/><path d="M8.55 7.35c.3-.32.66-.3.9-.28.2.02.4.03.58.44l.8 1.9c.1.25.05.45-.1.64l-.5.6c-.16.18-.3.36-.13.66.5.9 1.2 1.6 2.1 2.15.78.47 1.2.6 1.5.42l.66-.78c.2-.24.4-.2.64-.1l1.86.9c.26.13.42.2.46.34.06.3-.04 1.1-.5 1.5-.46.42-1.1.66-1.8.6-1.5-.14-3.3-1.1-4.7-2.6-1.2-1.3-2-2.9-2.1-4.2-.06-.8.2-1.6.33-1.8z" fill="#f0d59b" stroke="none"/></svg>Tables &amp; Karaoke enquiries · WhatsApp</span>
+        <span class="anp-wa-num">+44 7459 959699</span>
+      </a>
+      <p class="anp-strip"><span>Midnight Countdown</span><i>◆</i><span>Confetti</span><i>◆</i><span>Party Poppers</span><i>◆</i><span>Sparklers</span><i>◆</i><span>Props</span></p>
+      <div class="anp-foot">
+        <p class="anp-tickets">Party tickets: <a href="https://www.amicasoho.com/party-tickets">amicasoho.com/party-tickets</a></p>
+        <div class="anp-btns">
+          <a class="anp-btn" href="/menus/amica-nye-2026.pdf">Dinner menu · sales closed</a>
+          <a class="anp-btn" href="https://www.amicasoho.com/party-tickets">Party tickets · £20</a>
+        </div>
+        <p class="anp-small">Party tables and karaoke are subject to confirmed availability. Party tickets only from 10pm.</p><p class="anp-addr">Amica Soho, 23 Frith Street, Soho, London W1D 4RR</p>
+        <p class="anp-small">A discretionary 10% service charge is added to bills.</p>
+      </div>
+    </div>
+  </div>
+</section>

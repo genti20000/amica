@@ -6,7 +6,7 @@ export const photos={
  'Lucy Colada':[567,462,107,118], 'Olivia Old Fashioned':[717,483,125,94],
  'Sophie in Soho':[881,462,112,118], 'Espresso Emily':[720,631,110,77],
  'Holly Bloom':[39,934,108,154], 'Rosa Sarti':[153,933,105,155],
- 'Aperolita':[269,932,106,155], 'Aperol Olivia':[269,932,106,155],
+ 'Spritz Me Megan':[269,932,106,155], 'Aperol Olivia':[269,932,106,155],
  'Campari Carla':[382,933,108,155], 'Shirley Temple':[45,1273,133,106],
  'Minty Molly':[201,1271,130,108], 'Passionate Amy':[359,1270,132,109]
 };
@@ -20,7 +20,7 @@ export const subjects={
  'Lucy Colada':[574,468,77,110], 'Olivia Old Fashioned':[724,489,85,86],
  'Sophie in Soho':[890,466,73,110], 'Espresso Emily':[729,633,79,73],
  'Holly Bloom':[45,939,84,145], 'Rosa Sarti':[160,934,83,150],
- 'Aperolita':[275,933,82,151], 'Aperol Olivia':[275,933,82,151],
+ 'Spritz Me Megan':[275,933,82,151], 'Aperol Olivia':[275,933,82,151],
  'Campari Carla':[389,935,83,149], 'Shirley Temple':[58,1274,89,102],
  'Minty Molly':[208,1276,87,101], 'Passionate Amy':[369,1277,85,98]
 };

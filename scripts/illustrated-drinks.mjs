@@ -1,14 +1,14 @@
 // The original supplied drink images are retained. All names, ingredients
 // and prices are taken from the existing live menu, not from artwork text.
 import { photos as glass, cocktailPhoto } from './cocktail-photographs.mjs';
-const order=['The Ex Factor','Peachy Pamela','Little Miss Perfect','Dirty Diana','Izzy Picante','Deep Rum Debbie','Lucy Colada','Olivia Old Fashioned','Sophie in Soho','Espresso Emily','Holly Bloom','Rosa Sarti','Aperolita','Aperol Olivia','Campari Carla','Shirley Temple','Minty Molly','Passionate Amy'];
-const title=s=>s.match(/<h3>(.*?)<\/h3>/)?.[1]||'';
+const order=['The Ex Factor','Peachy Pamela','Little Miss Perfect','Dirty Diana','Izzy Picante','Deep Rum Debbie','Lucy Colada','Olivia Old Fashioned','Sophie in Soho','Espresso Emily','Basil Crush','Grapefruit Gloria','Clara Morgane’s 75','Cocktail of the Night','Holly Bloom','Rosa Sarti','Spritz Me Megan','Campari Carla','Shirley Temple','Minty Molly','Passionate Amy'];
+const title=s=>s.match(/<h3>(.*?)<\/h3>/)?.[1]?.replace(/&#39;|&apos;/g,'’')||'';
 const illustrations = html => html.replace(/<div class="menu-grid">(?:<article class="dish">[\s\S]*?<\/article>)+<\/div>/g, (match)=>{
  const cards=Array.from(match.matchAll(/<article class="dish">[\s\S]*?<\/article>/g),m=>m[0]);
- if(!cards.length||!cards.every(x=>glass[title(x)]))return match;
+ if(!cards.length||!cards.some(x=>glass[title(x)]))return match;
  const start=match.indexOf(cards[0]),end=match.lastIndexOf(cards[cards.length-1])+cards[cards.length-1].length;
  return match.slice(0,start)+cards.sort((a,b)=>order.indexOf(title(a))-order.indexOf(title(b))).map(card=>{
-  const art=cocktailPhoto(title(card));
+  const art=glass[title(card)]?cocktailPhoto(title(card)):"";
   return card.replace('<article class="dish">','<article class="dish illustrated-dish">'+art);
  }).join('')+match.slice(end);
 });

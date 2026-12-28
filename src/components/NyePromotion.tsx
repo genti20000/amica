@@ -16,7 +16,7 @@ export function NyePromotion() {
             Buy party tickets · £20 <ArrowUpRight size={16} aria-hidden="true" />
           </a>
           <div className="amica-nye-secondary-actions">
-            <a href="/menus/amica-nye-2026.svg" className="amica-nye-menu">View the NYE menu</a>
+            <a href="/menus/amica-nye-2026.pdf" className="amica-nye-menu">View the NYE menu</a>
           </div>
         </div>
       </div>

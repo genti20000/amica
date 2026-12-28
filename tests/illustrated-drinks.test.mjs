@@ -6,13 +6,13 @@ const dist=read('dist/menus/drinks/index.html','utf8');
 const existing=read('dist/menus/index.html','utf8');
 const simplify=html=>html.replace(/<svg class="glass-art"[\s\S]*?<\/svg>/g,'').replace('dish illustrated-dish','dish');
 const cards=s=>Array.from(s.matchAll(/<article class="dish(?: illustrated-dish)?">[\s\S]*?<\/article>/g),x=>simplify(x[0]));
-test('17 drink illustrations preserve current prices and ingredients',()=>{
+test('17 drink illustrations preserve approved prices and ingredients',()=>{
  const actual=cards(dist);
  assert.equal((dist.match(/class="glass-art"/g)||[]).length,17);
  for(const card of actual)assert.ok(existing.includes(card),card);
  assert.match(dist,/Patrón Silver<\/th><td>£9<\/td><td>£14/);
  assert.match(dist,/Prosecco Extra Dry[\s\S]{0,220}£35/);
- assert.match(dist,/Aperolita/);
+ assert.match(dist,/Spritz Me Megan/); assert.match(dist,/Shirley Temple[\s\S]{0,180}£9.00/); assert.match(dist,/Basil Crush/); assert.match(dist,/Grapefruit Gloria/);
 });
 test('existing cover, official PDF, accessible HTML and navigational links preserved',()=>{
  assert.match(dist,/current-cover.jpg/);assert.match(dist,/amica-drinks-menu.pdf/);

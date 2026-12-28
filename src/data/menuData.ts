@@ -83,11 +83,43 @@ const MENU_BASE: MenuItem[] = [
     "tastingNotes": "Dark, smooth and made for after midnight."
   },
   {
+    "id": "basil-crush",
+    "name": "Basil Crush",
+    "category": "cocktails",
+    "price": "£14.90",
+    "description": "Gin · Lemon · Basil Liqueur",
+    "tastingNotes": "A botanical affair with a citrus twist."
+  },
+  {
+    "id": "grapefruit-gloria",
+    "name": "Grapefruit Gloria",
+    "category": "cocktails",
+    "price": "£15.50",
+    "description": "Teremana Blanco Tequila · Lime · Peach · Grapefruit",
+    "tastingNotes": "Distinctively fresh. Deliciously different."
+  },
+  {
+    "id": "clara-morganes-75",
+    "name": "Clara Morgane’s 75",
+    "category": "cocktails",
+    "price": "£15.50",
+    "description": "Champagne · Gin · Secret Syrup · Lemon Juice",
+    "tastingNotes": "A French classic with a seductive twist."
+  },
+  {
+    "id": "cocktail-of-the-night",
+    "name": "Cocktail of the Night",
+    "category": "cocktails",
+    "price": "£14.00",
+    "description": "Our cocktail of the night, chosen by the AMICA bar team.",
+    "tastingNotes": ""
+  },
+  {
     "id": "holly-bloom",
     "name": "Holly Bloom",
     "category": "spritz",
     "price": "£14.50",
-    "description": "Elderflower · Mint · Prosecco",
+    "description": "Gin Mare · Elderflower · Mint · Prosecco",
     "tastingNotes": "Floral. Fresh. Effortlessly cool."
   },
   {
@@ -100,7 +132,7 @@ const MENU_BASE: MenuItem[] = [
   },
   {
     "id": "aperol-olivia",
-    "name": "Aperol Olivia",
+    "name": "Spritz Me Megan",
     "category": "spritz",
     "price": "£14.50",
     "description": "Aperol · Prosecco · Soda",
@@ -118,7 +150,7 @@ const MENU_BASE: MenuItem[] = [
     "id": "shirley-temple",
     "name": "Shirley Temple",
     "category": "zero",
-    "price": "£7.00",
+    "price": "£9.00",
     "description": "Grenadine · Lime · Ginger Ale",
     "tastingNotes": "Sweet, sparkling and iconic."
   },
@@ -126,7 +158,7 @@ const MENU_BASE: MenuItem[] = [
     "id": "minty-molly",
     "name": "Minty Molly",
     "category": "zero",
-    "price": "£7.00",
+    "price": "£9.00",
     "description": "Mint · Lime · Apple · Soda",
     "tastingNotes": "Fresh. Clean. No regrets."
   },
@@ -134,7 +166,7 @@ const MENU_BASE: MenuItem[] = [
     "id": "passionate-amy",
     "name": "Passionate Amy",
     "category": "zero",
-    "price": "£7.00",
+    "price": "£9.00",
     "description": "Apple · Passion Fruit · Lime · Agave",
     "tastingNotes": "Tropical, bright and full of flavour."
   },
