@@ -12,7 +12,7 @@ export function NyePromotion() {
           <p className="amica-nye-includes"><strong>£20 per person · Party from 10pm.</strong> Dinner ticket sales are closed.</p>
         </div>
         <div className="amica-nye-actions">
-          <a href="/tickets?kind=party#amica-group-tickets" className="amica-nye-primary">
+          <a href="/party-tickets" className="amica-nye-primary">
             Buy party tickets · £20 <ArrowUpRight size={16} aria-hidden="true" />
           </a>
           <div className="amica-nye-secondary-actions">

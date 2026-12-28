@@ -22,7 +22,7 @@ test('existing cover, official PDF, accessible HTML and navigational links prese
 });
 test('slideshow links to real ticket page, prioritises NYE, and expires',()=>{
  const c=read('src/components/AmicaSeasonalSlideshow.tsx','utf8');
- assert.match(c,/href="\/tickets"/);
+ assert.match(c,/href="\/party-tickets"/);
  assert.match(c,/slideDurations=\[16000,6000,4000\]/);
  assert.match(c,/setSlide\(x=>\(x\+1\)%slideDurations.length\),slideDurations\[slide\]/);
  assert.match(c,/showPoster=seasonal&&slide===0/);

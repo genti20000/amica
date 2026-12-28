@@ -30,13 +30,13 @@ export function AmicaSeasonalSlideshow(){
  onFocusCapture={()=>setInteracting(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setInteracting(false)}}>
   <div className="amica-slide-stage">
    {seasonal&&<div className={'amica-slide amica-slide-poster'+(showPoster?' is-active':'')} aria-hidden={!showPoster} inert={!showPoster}>
-    <a className="amica-nye-slide-link amica-poster-slide-link" href="/tickets" aria-label="AMICA New Year’s Eve poster. Dinner sales closed. £20 party tickets from 10pm.">
+    <a className="amica-nye-slide-link amica-poster-slide-link" href="/party-tickets" aria-label="AMICA New Year’s Eve poster. Dinner sales closed. £20 party tickets from 10pm.">
      <img width={1056} height={1489} src="/images/amica-nye-original-2026.jpg" alt="AMICA Soho New Year’s Eve Party, Thursday 31 December 2026. Dinner sales closed; £20 party tickets from 10pm." fetchPriority="high"/>
      <span className="amica-nye-sales-closed">DINNER SALES CLOSED · £20 PARTY TICKETS FROM 10PM</span>
     </a>
    </div>}
    {seasonal&&<div className={'amica-slide amica-slide-nye'+(showNye?' is-active':'')} aria-hidden={!showNye} inert={!showNye}>
-    <a className="amica-nye-slide-link" href="/tickets" aria-label="New Year’s Eve, 31 December: £20 party tickets from 10pm. Dinner sales closed.">
+    <a className="amica-nye-slide-link" href="/party-tickets" aria-label="New Year’s Eve, 31 December: £20 party tickets from 10pm. Dinner sales closed.">
       <img className="amica-nye-slide-desktop" width={1536} height={864} src="/images/amica-wonderland-home.jpg" alt="You’re invited. Down the Rabbit Hole. AMICA Soho, 31 December 2026. Dinner sales closed; £20 party tickets from 10pm." fetchPriority="low"/>
       <span className="amica-nye-sales-closed">DINNER SALES CLOSED · £20 PARTY TICKETS FROM 10PM</span>
       <div className="amica-nye-slide-mobile">

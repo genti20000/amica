@@ -410,7 +410,7 @@ export const BookPage: React.FC<BookPageProps> = ({ onBookingComplete, savedPair
           <section aria-label="New Year’s Eve dinner pricing" className="relative rounded-xl border border-[#DFBE7B]/60 bg-[#2D1118] p-4 font-sans">
             <p className="text-base font-semibold text-[#FFEAA7]">New Year’s Eve dinner ticket sales are closed</p>
             <p className="mt-1 text-sm text-[#FDFBF7]/90">£20 party-only tickets are available from 10pm. Existing dinner bookings remain unchanged.</p>
-            <p className="mt-2 text-sm"><a className="text-[#FFEAA7] underline" href="/tickets?kind=party#amica-group-tickets">Party only · £20</a> <span aria-hidden="true"> · </span> <a className="text-[#FFEAA7] underline" href="/tickets?kind=dinner#amica-group-tickets">Pay for an existing dinner reservation</a></p>
+            <p className="mt-2 text-sm"><a className="text-[#FFEAA7] underline" href="/party-tickets">Party only · £20</a> <span aria-hidden="true"> · </span> <a className="text-[#FFEAA7] underline" href="/tickets?kind=dinner#amica-group-tickets">Pay for an existing dinner reservation</a></p>
           </section>
         )}
 

@@ -22,7 +22,7 @@
           "value": "tickets.amicasoho.com"
         }
       ],
-      "destination": "/tickets/index.html"
+      "destination": "/tickets/party.html"
     },
     {
       "source": "/tickets",
@@ -400,7 +400,7 @@
           "value": "tickets.amicasoho.com"
         }
       ],
-      "destination": "https://www.amicasoho.com/tickets",
+      "destination": "https://www.amicasoho.com/party-tickets",
       "permanent": false
     },
     {
