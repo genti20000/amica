@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { db, transaction, createReservation, logAudit, BookingValidationError } from './db.js';
-import { checkoutOriginAllowed, verifiedPartyCapacity } from './nyeCapacity.js';
+import { checkoutOriginAllowed, verifiedPartyCapacity, resolveDuePartySession } from './nyeCapacity.js';
 import { isKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 const event = 'nye-2026';
@@ -81,11 +81,28 @@ export async function settleNyeStripe(s:Session) {
   });
   if(paid) await emailPaid(paid);
 }
+// A five-minute party holding period is shorter than Stripe's minimum hosted
+// session lifetime. Never release inventory until Stripe confirms the exact
+// session expired; a payment racing the expiration is settled as paid instead.
+const partyHoldDue=(o:Order)=>o.kind==='party' && new Date(o.expires_at).getTime()<=Date.now();
+const stripeHostedExpiry=(o:Order)=>new Date(o.expires_at).getTime()+(o.kind==='party'?35*60_000:0);
+async function closeDueParty(o:Order,s:Session):Promise<Session|null>{
+  const path='/'+encodeURIComponent(s.id||'');
+  return resolveDuePartySession(s,partyHoldDue(o),x=>belongs(o,x),async()=>{
+    const ended=await stripe(path+'/expire',new URLSearchParams(),o.id+'-expire');
+    return ended.r.ok?ended.data:null;
+  },async()=>{
+    const latest=await stripe(path);
+    return latest.r.ok?latest.data:null;
+  });
+}
 async function reconcileDue(){
-  const stale=(await db.query("select stripe_id from amica_tickets.orders where event_key=$1 and state='open' and expires_at<=now() and stripe_id is not null order by expires_at limit 5",[event])).rows;
-  await Promise.allSettled(stale.map(async row=>{
-    const {r,data}=await stripe('/'+encodeURIComponent(row.stripe_id));
-    if(r.ok && data && ['expired','complete'].includes(data.status||'')) await settleNyeStripe(data);
+  const stale=(await db.query("select * from amica_tickets.orders where event_key=$1 and state='open' and expires_at<=now() and stripe_id is not null order by expires_at limit 5",[event])).rows as Order[];
+  await Promise.allSettled(stale.map(async o=>{
+    const {r,data}=await stripe('/'+encodeURIComponent(o.stripe_id!));
+    if(!r.ok||!data||!belongs(o,data))return;
+    const terminal=await closeDueParty(o,data);
+    if(terminal && ['expired','complete'].includes(terminal.status||''))await settleNyeStripe(terminal);
   }));
 }
 const countSql = "select kind,coalesce(sum(qty),0)::int n from amica_tickets.orders where event_key=$1 and state in ('creating','open','paid') group by kind";
@@ -159,7 +176,7 @@ export function installNyeTickets(app:Express) {
          booking.length>95 || (kind==='dinner' && !booking)) throw new TicketIssue(400,'Check your name, email, ticket quantity and table reference.');
       await reconcileDue();
       const item=kindMap[kind as Kind];
-      const checkoutLimit=kind==='party'?10:20;
+      const checkoutLimit=20;
       if(quantity>checkoutLimit) throw new TicketIssue(400,'This exceeds the maximum order size.');
       const o=await transaction(async c=>{
         await c.query('SELECT pg_advisory_xact_lock(230017)');
@@ -202,7 +219,7 @@ export function installNyeTickets(app:Express) {
           if(quantity+used>b.guests) throw new TicketIssue(409,'This exceeds the covers on your table reservation.');
           tableTime=b.time_slot;
         }
-        return (await c.query("insert into amica_tickets.orders(id,event_key,kind,qty,unit_pence,email,buyer_name,booking_ref,table_time,state,expires_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'creating',date_trunc('second',now())+interval '40 minutes') returning *",[requestId,event,kind,quantity,item.price,email,name,kind==='dinner'?booking:null,tableTime])).rows[0] as Order;
+        return (await c.query("insert into amica_tickets.orders(id,event_key,kind,qty,unit_pence,email,buyer_name,booking_ref,table_time,state,expires_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'creating',date_trunc('second',now())+case when $3='party' then interval '5 minutes' else interval '40 minutes' end) returning *",[requestId,event,kind,quantity,item.price,email,name,kind==='dinner'?booking:null,tableTime])).rows[0] as Order;
       });
       if(o.state==='paid') return res.json({url:origin+'/tickets/?order='+o.id});
       if(o.state==='expired') throw new TicketIssue(409,'This checkout expired. Start another order.');
@@ -210,7 +227,8 @@ export function installNyeTickets(app:Express) {
       if(o.stripe_id){
         const {r,data}=await stripe('/'+encodeURIComponent(o.stripe_id));
         if(!r.ok||!data||!belongs(o,data))throw new TicketIssue(503,'Unable to resume checkout.');
-        sess=data;
+        sess=await closeDueParty(o,data);
+        if(!sess)throw new TicketIssue(409,'The hold is expiring. Please refresh before trying again.');
         if(['expired','complete'].includes(sess.status||'')){
           await settleNyeStripe(sess);
           return res.json({url:origin+'/tickets/?order='+o.id});
@@ -219,7 +237,7 @@ export function installNyeTickets(app:Express) {
         const args = new URLSearchParams({mode:'payment','allowed_payment_method_types[0]':'card',
           customer_email:o.email,'automatic_tax[enabled]':'false',
           success_url:origin+'/tickets/?order='+o.id,cancel_url:origin+'/tickets/?order='+o.id,
-          expires_at:String(Math.floor(new Date(o.expires_at).getTime()/1000)),'line_items[0][quantity]':String(quantity),
+          expires_at:String(Math.floor(stripeHostedExpiry(o)/1000)),'line_items[0][quantity]':String(quantity),
           'line_items[0][price_data][currency]':'gbp','line_items[0][price_data][unit_amount]':String(o.unit_pence),
           'line_items[0][price_data][product_data][name]':item.name,
           'metadata[booking_type]':'amica_nye_ticket','metadata[order_id]':o.id,'metadata[event_key]':event,'metadata[ticket_kind]':kind,
@@ -228,7 +246,7 @@ export function installNyeTickets(app:Express) {
         const {r,data}=await stripe('',args,o.id);
         if(!r.ok || !data || !belongs(o,data)){
           // Do not release on an ambiguous response. The same request ID can be retried safely.
-          if(r.status===400 && Date.now()<new Date(o.expires_at).getTime()-31*60_000)
+          if(r.status===400 && Date.now()<stripeHostedExpiry(o)-31*60_000)
             await transaction(async c=>{
               await c.query('SELECT pg_advisory_xact_lock(230017)');
               const current=(await c.query(orderSql+' for update',[o.id,event])).rows[0] as Order|undefined;
@@ -242,6 +260,12 @@ export function installNyeTickets(app:Express) {
           return res.json({url:origin+'/tickets/?order='+o.id});
         }
         await db.query("update amica_tickets.orders set state='open',stripe_id=$2 where id=$1 and state='creating'",[o.id,sess.id]);
+        sess=await closeDueParty(o,sess);
+        if(!sess)throw new TicketIssue(409,'The hold is expiring. Please refresh before trying again.');
+        if(['expired','complete'].includes(sess.status||'')){
+          await settleNyeStripe(sess);
+          return res.json({url:origin+'/tickets/?order='+o.id});
+        }
       }
       if(!sess?.url||!/^https:\/\/checkout\.stripe\.com\//.test(sess.url))throw new TicketIssue(503,'Unable to open Stripe checkout.');
       res.json({url:sess.url});
@@ -257,8 +281,9 @@ export function installNyeTickets(app:Express) {
       if(o.state==='open' && o.stripe_id){
         const {r,data}=await stripe('/'+encodeURIComponent(o.stripe_id));
         if(r.ok&&data&&belongs(o,data)){
-          if(['expired','complete'].includes(data.status||'')) await settleNyeStripe(data);
-          if(data.status==='open' && /^https:\/\/checkout\.stripe\.com\//.test(data.url||'')) resumeUrl=data.url;
+          const session=await closeDueParty(o,data);
+          if(session && ['expired','complete'].includes(session.status||'')) await settleNyeStripe(session);
+          if(session?.status==='open' && /^https:\/\/checkout\.stripe\.com\//.test(session.url||'')) resumeUrl=session.url;
         }
       }
       const fresh=(await db.query(orderSql,[o.id,event])).rows[0] as Order;
