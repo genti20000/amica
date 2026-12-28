@@ -9,7 +9,7 @@
  function update(){
    const dinner=mode.value==='dinner';
    fields.hidden=!dinner;form.elements.bookingRef.required=dinner;
-   const max=Math.min(dinner?20:10,stock?.[mode.value]??0);
+   const max=Math.min(20,stock?.[mode.value]??0);
    amount.max=String(Math.max(max,1));
    if(max&&Number(amount.value)>max)amount.value=String(max);
    const q=Number(amount.value);
