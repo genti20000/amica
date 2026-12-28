@@ -5,7 +5,7 @@
   var host = window.location.hostname.toLowerCase();
   var siteHosts = ['amicasoho.com', 'www.amicasoho.com', 'tickets.amicasoho.com'];
   var publicPaths = [
-    '/', '/tickets', '/nye', '/pre-theatre', '/pre-theatre/shows',
+    '/', '/tickets', '/party-tickets', '/nye', '/pre-theatre', '/pre-theatre/shows',
     '/pre-theatre/hadestown', '/pre-theatre/les-miserables',
     '/pre-theatre/moulin-rouge', '/pre-theatre/harry-potter-and-the-cursed-child',
     '/pre-theatre/matilda', '/pre-theatre/beetlejuice', '/menus',
@@ -24,7 +24,7 @@
       window.sessionStorage.getItem('amica_unlocked') === 'true';
   } catch (_) {}
   if (privateView || siteHosts.indexOf(host) < 0 || publicPaths.indexOf(path) < 0 ||
-      (host === 'tickets.amicasoho.com' && ['/', '/nye', '/tickets'].indexOf(path) < 0) ||
+      (host === 'tickets.amicasoho.com' && ['/', '/nye', '/tickets', '/party-tickets'].indexOf(path) < 0) ||
       window.__amicaAnalyticsInitialized) return;
   window.__amicaAnalyticsInitialized = true;
   var key = 'amica_analytics_choice';

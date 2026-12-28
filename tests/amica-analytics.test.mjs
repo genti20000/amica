@@ -85,13 +85,14 @@ test('legacy admin query and internal SPA admin transition never track',()=>{
   assert.equal(s.children[0].hidden,true);
   assert.equal(s.events().filter(x=>x[0]==='event').length,1);
 });
-test('production output tags all 25 public landing pages only; no robots/checkout changes',()=>{
+test('production output tags all 26 public landing pages only; no robots/checkout changes',()=>{
   function walk(dir){ return readdirSync(dir,{withFileTypes:true}).flatMap(f=>f.isDirectory()?walk(join(dir,f.name)):[join(dir,f.name)]); }
   const tagged=walk('dist').filter(f=>f.endsWith('.html')&&readFileSync(f,'utf8').includes('/analytics/amica-ga.js'));
-  assert.equal(tagged.length,25);
+  assert.equal(tagged.length,26);
   assert.ok(tagged.includes('dist/index.html'));
   assert.ok(tagged.includes('dist/menus/drinks/index.html'));
   assert.ok(tagged.includes('dist/tickets/index.html'));
+  assert.ok(tagged.includes('dist/tickets/party.html'));
   assert.ok(tagged.includes('dist/pre-theatre/matilda/index.html'));
   for(const f of tagged){ assert.doesNotMatch(f,/staff|admin|membership|karaoke-booking/); assert.equal(readFileSync(f,'utf8').match(/\/analytics\/amica-ga\.js/g).length,1); }
   assert.match(readFileSync('dist/staff-app/index.html','utf8'),/noindex,follow/);
@@ -115,4 +116,18 @@ test('one main cookie settings UI explains essential and optional usage, with eq
   s.click('Cookie settings');
   assert.equal(panel.hidden,false);
   assert.equal(s.scripts.length,0);
+});
+
+test('new party-only page uses the existing consent and sanitisation on both official hosts',()=>{
+ for(const host of ['www.amicasoho.com','tickets.amicasoho.com']){
+  const no=simulate(host,'/party-tickets','amica_analytics_choice=denied');
+  assert.equal(no.scripts.length,0);
+  const yes=simulate(host,'/party-tickets','amica_analytics_choice=granted');
+  assert.equal(yes.scripts.length,1);
+  const events=yes.events().filter(x=>x[0]==='event');
+  assert.equal(events.length,1);
+  assert.equal(events[0][1],'page_view');
+  assert.equal(events[0][2].page_location,'https://'+host+'/party-tickets');
+  assert.doesNotMatch(JSON.stringify(events),/email|session_id|secret/);
+ }
 });

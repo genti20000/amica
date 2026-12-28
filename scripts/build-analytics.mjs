@@ -3,7 +3,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 // Run after all HTML/page builders. Do not add tracking to staff, membership,
 // private karaoke, checkout passes or other non-public HTML.
 export const pages = [
-  'index.html', 'tickets/index.html', 'pre-theatre/index.html',
+  'index.html', 'tickets/index.html', 'tickets/party.html', 'pre-theatre/index.html',
   'pre-theatre/shows/index.html', 'pre-theatre/hadestown/index.html',
   'pre-theatre/les-miserables/index.html', 'pre-theatre/moulin-rouge/index.html',
   'pre-theatre/harry-potter-and-the-cursed-child/index.html',
