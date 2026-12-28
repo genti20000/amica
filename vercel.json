@@ -7,6 +7,14 @@
   ],
   "rewrites": [
     {
+      "source": "/party-tickets",
+      "destination": "/tickets/party.html"
+    },
+    {
+      "source": "/party-tickets/",
+      "destination": "/tickets/party.html"
+    },
+    {
       "source": "/nye",
       "has": [
         {
