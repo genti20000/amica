@@ -3,7 +3,7 @@
  if(!box)return;
  const form=box.querySelector('form'), msg=box.querySelector('[role="status"]'), fields=box.querySelector('[data-dinner]'), output=box.querySelector('output'), submit=form.querySelector('button');
  const mode=form.elements.kind, amount=form.elements.quantity;
- const params=new URLSearchParams(location.search); const order=params.get('order'); const preferred=params.get('kind');
+ const params=new URLSearchParams(location.search); const order=params.get('order'); const preferred=box.hasAttribute('data-party-only')?'party':params.get('kind');
  let stock=null, key='', signature='';
  function set(text){msg.textContent=text;}
  function update(){
@@ -39,7 +39,7 @@
      for(const o of mode.options)o.disabled=!ep[o.value];
      if(preferred==='dinner'&&ep.dinner)mode.value='dinner';
      else if(preferred==='party'&&ep.party)mode.value='party';
-     else if(mode.selectedOptions[0]?.disabled)mode.value=ep.party?'party':'dinner';
+     else if(mode.selectedOptions[0]?.disabled && !box.hasAttribute('data-party-only'))mode.value=ep.party?'party':'dinner';
      if(preferred==='dinner'&&!ep.dinner){const d=box.querySelector('[data-dinner-off]');if(d)d.hidden=false;}
      set('');update();
      if(preferred&&location.hash==='#amica-group-tickets')requestAnimationFrame(()=>box.scrollIntoView({block:'start'}));
