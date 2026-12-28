@@ -22,3 +22,18 @@ export function verifiedPartyCapacity(stock: number, soldOrHeld: number, otherRe
     return 0;
   return Math.max(0,Math.min(stock,quota,80-60-newParty));
 }
+
+// Inject transport so expiry races and failed calls are independently testable.
+export async function resolveDuePartySession<T extends {status?:string;payment_status?:string}>(
+  session:T, due:boolean, belongs:(s:T)=>boolean,
+  expire:()=>Promise<T|null>, refresh:()=>Promise<T|null>
+):Promise<T|null>{
+  if(!belongs(session))return null;
+  if(!due||session.status!=='open')return session;
+  if(session.payment_status!=='unpaid')return null;
+  const terminal=(s:T|null):s is T=>Boolean(s&&belongs(s)&&['expired','complete'].includes(s.status||''));
+  const ended=await expire();
+  if(terminal(ended))return ended;
+  const latest=await refresh();
+  return terminal(latest)?latest:null;
+}
