@@ -14,7 +14,7 @@ export function NyePromotion(){
  .gala26 .shine:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 33%,#fff9 50%,transparent 67%);animation:galaGloss 5s infinite}
  @keyframes galaGloss{0%,65%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
  }
- </style>
+ `}</style>
  <div className="gala26">
  <img style={{width:'100%',height:'auto',display:'block'}} width="1077" height="1460" src="/tickets/gala30.jpg" alt="AMICA Soho, Thursday 31 December 2026. Party tickets £20 per person from 10pm. DJ, bubbly reception and midnight countdown at 23 Frith Street."/>
  <div role="timer" style={{position:'absolute',inset:'60.9% 17.4% 29.9%',background:'#170704',display:'flex',alignItems:'center',justifyContent:'center',gap:'1.1cqw',color:'#ffe2ab',font:'bold 5.6cqw Georgia',textAlign:'center'}}>
