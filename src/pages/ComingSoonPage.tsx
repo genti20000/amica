@@ -1,12 +1,12 @@
 import React from 'react';
 import { Calendar } from 'lucide-react';
 import { AmicaSeasonalSlideshow } from '../components/AmicaSeasonalSlideshow';
-import nyePoster from '../components/AmicaNyePoster.html?raw';
+import { NyePromotion } from '../components/NyePromotion';
 import { PageId } from '../types';
 interface ComingSoonPageProps { onNavigate?: (page: PageId) => void; onOpenLogin?: () => void; isUnlocked?: boolean; onLockSite?: () => void; }
 export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) => {
   return <div className="amica-landing">
-    <section className="amica-landing-hero" aria-label="AMICA Soho entrance and menus">
+    <NyePromotion /><section id="explore-amica" className="amica-landing-hero" aria-label="AMICA Soho entrance and menus">
       <h1 className="sr-only">AMICA Soho — 23 Frith Street</h1>
       <AmicaSeasonalSlideshow />
       <div className="amica-entrance-actions">
@@ -33,7 +33,7 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({ onNavigate }) =>
       <a href="/menus/drinks" className="amica-food-menu amica-drinks-direct">Illustrated Drinks Menu</a>
       </div>
     </section>
-    {Date.now() < Date.parse("2027-01-01T03:00:00Z") && <div dangerouslySetInnerHTML={{ __html: nyePoster }} />}
+
     {Date.now() < Date.parse("2027-01-02T00:00:00Z") && <p className="mx-auto max-w-3xl px-6 py-3 text-center text-[#C5A059]">Closed on New Year’s Day, Friday 1 January.</p>}
     <section className="mx-auto max-w-3xl px-6 py-8 text-center" aria-labelledby="amica-dining-heading">
       <h2 id="amica-dining-heading" className="text-xl font-serif text-[#C5A059]">Italian-inspired dining &amp; cocktails in Soho</h2>
