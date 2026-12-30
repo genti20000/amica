@@ -27,6 +27,12 @@
      const a=await api('/api/nye/availability');
      stock=a.available;
      const ep=a.enabled||{};
+     const eventNode=document.getElementById('nye-event');
+     if(eventNode && typeof ep.party==='boolean' && Number.isInteger(stock.party)){
+       const eventData=JSON.parse(eventNode.textContent);
+       eventData.offers[0].availability='https://schema.org/'+(ep.party && stock.party>0?'InStock':'OutOfStock');
+       eventNode.textContent=JSON.stringify(eventData);
+     }
      const partyStatus=document.querySelector('[data-party-status]');
      const partyGroup=document.querySelector('[data-party-group]');
      if(partyGroup)partyGroup.hidden=!ep.party || stock.party===0;
