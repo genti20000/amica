@@ -153,7 +153,15 @@ export function installNyeTickets(app:Express) {
           available.party=partyCapacity(a,counts,available.party,occupancy.extra,roster);
         }
       }
-      res.set('Cache-Control','no-store').json({available,enabled:{party:Boolean(a?.party_enabled),dinner:Boolean(a?.dinner_enabled)}});
+      const payload:Record<string,unknown>={available,enabled:{party:Boolean(a?.party_enabled),dinner:Boolean(a?.dinner_enabled)}};
+      if(process.env.VERCEL_ENV==='preview'){
+        const counts=(await db.query(countSql,[event])).rows;
+        const roster=(await db.query(rosterSql)).rows[0]?.fingerprint;
+        const checks=(await db.query("select conname, pg_get_constraintdef(oid) def from pg_constraint where conrelid='amica_tickets.allocation'::regclass")).rows;
+        const occupancy=(await db.query(occupancySql,[event,eventDate,''])).rows[0];
+        payload.debug={party_limit:a?.party_limit,dinner_limit:a?.dinner_limit,legacy_party:a?.legacy_party,legacy_dinner:a?.legacy_dinner,counts,roster,checks,stock:stock(a,counts),extra:occupancy?.extra,capacity:partyCapacity(a,counts,stock(a,counts).party,occupancy?.extra,roster)};
+      }
+      res.set('Cache-Control','no-store').json(payload);
     }catch(e){replyError(res,e);}
   });
   app.post('/api/nye/checkout',async(req,res)=>{
