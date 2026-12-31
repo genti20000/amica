@@ -75,4 +75,5 @@ test('five-minute party hold is distinct from Stripe hosted checkout minimum; di
  assert.ok(api.includes("o.kind==='party'?35*60_000:0"));
  assert.ok(api.includes("stripe(path+'/expire',new URLSearchParams(),o.id+'-expire')"));
  assert.ok(api.includes("resolveDuePartySession(s,partyHoldDue(o),x=>belongs(o,x)"));
+ assert.ok(api.includes("const saleEnds = Date.parse('2026-12-31T21:45:00Z');"));
 });

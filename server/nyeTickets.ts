@@ -6,7 +6,7 @@ import { isKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 const event = 'nye-2026';
 const eventDate = '2026-12-31';
-const saleEnds = Date.parse('2026-12-31T21:30:00Z');
+const saleEnds = Date.parse('2026-12-31T21:45:00Z');
 const origin = 'https://www.amicasoho.com';
 const validId = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const kindMap = {party:{price:2000,name:'AMICA Soho NYE 2026 – Party'}, dinner:{price:5500,name:'AMICA Soho NYE 2026 – Dinner'}};
