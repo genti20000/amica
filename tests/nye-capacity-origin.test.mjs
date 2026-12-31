@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {checkoutOriginAllowed,remainingPartyCapacity,verifiedPartyCapacity,verifiedNyeRoster,resolveDuePartySession} from '../server/nyeCapacity.ts';
+import {checkoutOriginAllowed,remainingPartyCapacity,verifiedPartyCapacity,verifiedNyeRoster,resolveDuePartySession,nyePartyTicketCeiling,nyePartyOrderQuota} from '../server/nyeCapacity.ts';
 test('only official checkout origins and non-browser requests accepted',()=>{
   for(const x of ['https://www.amicasoho.com','https://tickets.amicasoho.com',undefined])assert.equal(checkoutOriginAllowed(x),true);
   for(const x of ['https://evil.example','https://tickets.amicasoho.com.evil.example','http://tickets.amicasoho.com','null','https://members.amicasoho.com'])assert.equal(checkoutOriginAllowed(x),false);
@@ -23,19 +23,21 @@ test('availability and checkout use the same reservation occupancy SQL; price an
 test('Christmas menu links and promotion removed without replacing regular menus',()=>{
  for(const f of ['src/pages/ComingSoonPage.tsx','src/pages/DrinksFoodPage.tsx','scripts/build-menu-pages.mjs','scripts/build-local-events.mjs']) assert.doesNotMatch(readFileSync(f,'utf8'),/amica-christmas-set-menu\.pdf/);
  const page=readFileSync('public/tickets/index.html','utf8');
- assert.match(page,/From 10pm/);assert.doesNotMatch(page,/data-party-legacy/);
+ assert.match(page,/from 10pm/);assert.doesNotMatch(page,/data-party-legacy/);
  assert.match(page,/Dinner ticket sales are closed/);
 });
 
-test('owner-verified late occupancy allows at most 20 new party tickets; changes fail closed',()=>{
+test('owner-approved 31 Dec release allows 25 more party tickets; changes fail closed',()=>{
  const f=verifiedNyeRoster;
- assert.equal(verifiedPartyCapacity(20,18,73,f,0,16,2,0),20);
- assert.equal(verifiedPartyCapacity(16,22,73,f,4,16,2,0),16);
- assert.equal(verifiedPartyCapacity(20,38,73,f,20,16,2,0),0);
- assert.equal(verifiedPartyCapacity(20,18,74,'changed',0,16,2,0),0);
- assert.equal(verifiedPartyCapacity(20,18,10,'changed',0,16,2,0),0);
- assert.equal(verifiedPartyCapacity(20,19,73,f,0,16,3,0),0);
- assert.equal(verifiedPartyCapacity(20,17,73,f,0,15,2,0),0);
+ assert.equal(nyePartyOrderQuota,44);
+ assert.equal(nyePartyTicketCeiling,62);
+ assert.equal(verifiedPartyCapacity(25,37,75,f,19,16,2,0),25);
+ assert.equal(verifiedPartyCapacity(24,38,75,f,20,16,2,0),24);
+ assert.equal(verifiedPartyCapacity(25,62,75,f,44,16,2,0),0);
+ assert.equal(verifiedPartyCapacity(25,37,75,'changed',19,16,2,0),0);
+ assert.equal(verifiedPartyCapacity(25,37,10,'changed',19,16,2,0),0);
+ assert.equal(verifiedPartyCapacity(25,38,75,f,19,16,3,0),0);
+ assert.equal(verifiedPartyCapacity(25,36,75,f,19,15,2,0),0);
 });
 
 test('public party checkout allows orders up to 20, but still respects remaining inventory and venue guard',()=>{
@@ -48,7 +50,9 @@ test('public party checkout allows orders up to 20, but still respects remaining
  assert.match(api,/quantity>20/);
  assert.ok(api.includes('if(quantity>stock(a,counts)[kind as Kind])'));
  assert.ok(api.includes('if(quantity>partyCapacity(a,counts,stock(a,counts).party,occupancy.extra,roster))'));
- assert.equal(verifiedPartyCapacity(20,28,73,verifiedNyeRoster,10,16,2,0),10);
+ assert.equal(verifiedPartyCapacity(25,37,75,verifiedNyeRoster,19,16,2,0),25);
+ assert.match(api,/nyePartyTicketCeiling/);
+ assert.match(api,/party_limit is 38/);
 });
 
 test('due party hold releases only on verified Stripe expiry, never from time alone',async()=>{
@@ -71,4 +75,5 @@ test('five-minute party hold is distinct from Stripe hosted checkout minimum; di
  assert.ok(api.includes("o.kind==='party'?35*60_000:0"));
  assert.ok(api.includes("stripe(path+'/expire',new URLSearchParams(),o.id+'-expire')"));
  assert.ok(api.includes("resolveDuePartySession(s,partyHoldDue(o),x=>belongs(o,x)"));
+ assert.ok(api.includes("const saleEnds = Date.parse('2026-12-31T21:45:00Z');"));
 });

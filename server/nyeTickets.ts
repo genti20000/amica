@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { db, transaction, createReservation, logAudit, BookingValidationError } from './db.js';
-import { checkoutOriginAllowed, verifiedPartyCapacity, resolveDuePartySession } from './nyeCapacity.js';
+import { checkoutOriginAllowed, verifiedPartyCapacity, resolveDuePartySession, nyePartyTicketCeiling } from './nyeCapacity.js';
 import { isKaraokeRoom } from '../src/lib/bookingCapacity.js';
 
 const event = 'nye-2026';
 const eventDate = '2026-12-31';
-const saleEnds = Date.parse('2026-12-31T21:30:00Z');
+const saleEnds = Date.parse('2026-12-31T21:45:00Z');
 const origin = 'https://www.amicasoho.com';
 const validId = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const kindMap = {party:{price:2000,name:'AMICA Soho NYE 2026 – Party'}, dinner:{price:5500,name:'AMICA Soho NYE 2026 – Dinner'}};
@@ -124,9 +124,13 @@ function stock(a:any, counts:Array<{kind:Kind;n:number}>){
   // Both ticket types include an admission. Dinner must never add seats on top of
   // the existing direct event allowance, even when both options are selling.
   const partyUsed=(a?.legacy_party||0)+(used.party||0), dinnerUsed=(a?.legacy_dinner||0)+(used.dinner||0);
-  const shared=Math.max(0,Math.min(50,a?.party_limit||0)-partyUsed-dinnerUsed);
-  return {party:a?.party_enabled?Math.min(shared,Math.max(0,a.party_limit-partyUsed)):0,
-    dinner:a?.dinner_enabled?Math.min(shared,Math.max(0,a.dinner_limit-dinnerUsed)):0};
+  // party_limit is 38 in production and the column check caps it at 50, so the
+  // stored limit cannot admit 25 more party tickets. Dinner stays on the old cap.
+  const partyLimit=Math.max(a?.party_limit||0,nyePartyTicketCeiling-(a?.legacy_dinner||0)-(counts.find(x=>x.kind==='dinner')?.n||0));
+  const shared=Math.max(0,nyePartyTicketCeiling-partyUsed-dinnerUsed);
+  const dinnerShared=Math.max(0,Math.min(50,a?.party_limit||0)-partyUsed-dinnerUsed);
+  return {party:a?.party_enabled?Math.min(shared,Math.max(0,partyLimit-partyUsed)):0,
+    dinner:a?.dinner_enabled?Math.min(dinnerShared,Math.max(0,a.dinner_limit-dinnerUsed)):0};
 }
 function replyError(res:Response,e:unknown){
   if(e instanceof TicketIssue) return res.status(e.status).json({error:e.message});
