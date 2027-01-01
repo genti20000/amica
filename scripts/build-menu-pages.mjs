@@ -55,7 +55,7 @@ const page=(title,description,url,body,graph)=>'<!doctype html><html lang="en-GB
 await mkdir(root+'/menus/pre-theatre-set-menu',{recursive:true});
 const generalTitle='AMICA Soho Menus | Food, Cocktails, Wine & Pre-Theatre Set Menu';
 const generalDesc='Explore AMICA Soho’s menus at 23 Frith Street: Italian small plates, signature cocktails, wines, desserts and a two-course £14.90 pre-theatre set menu.';
-const regularLinks='<div class="pt-actions"><a href="/menus/drinks">Illustrated drinks menu</a><a href="/menus/amica-food-menu.pdf">Food menu PDF</a><a href="/menus/amica-drinks-menu.pdf">Drinks menu PDF</a><a href="/menus/amica-wine-list.pdf">Wine list PDF</a><a href="/menus/amica-pre-theatre-set-menu.pdf">Pre-theatre menu PDF</a><a href="/menus/amica-nye-2026.pdf">NYE dinner menu PDF (sales closed)</a></div>';
+const regularLinks='<div class="pt-actions"><a href="/menus/drinks">Illustrated drinks menu</a><a href="/menus/amica-food-menu.pdf">Food menu PDF</a><a href="/menus/amica-drinks-menu.pdf">Drinks menu PDF</a><a href="/menus/amica-wine-list.pdf">Wine list PDF</a><a href="/menus/amica-pre-theatre-set-menu.pdf">Pre-theatre menu PDF</a></div>';
 const graph=[{'@type':'WebPage',name:generalTitle,url:base+'/menus',about:{'@id':base+'/#restaurant'},inLanguage:'en-GB'},{'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'AMICA Soho',item:base+'/'},{'@type':'ListItem',position:2,name:'Menus',item:base+'/menus'}]}];
 const foodFirst = menusContent.replace(full(), '')
   .replace('<details class="menu-book" id="food-menu">', '<details class="menu-book" id="food-menu" open>')

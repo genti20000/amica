@@ -20,23 +20,33 @@ test('existing cover, official PDF, accessible HTML and navigational links prese
  assert.match(read('dist/sitemap.xml','utf8'),/https:\/\/www.amicasoho.com\/menus\/drinks/);
  assert.match(dist,/aria-label="Drinks menu sections"/);
 });
-test('slideshow links to real ticket page, prioritises NYE, and expires',()=>{
+test('homepage slideshow shows the Hatter greeting then Entrance, without NYE tickets',()=>{
  const c=read('src/components/AmicaSeasonalSlideshow.tsx','utf8');
- assert.match(c,/href="\/party-tickets"/);
- assert.match(c,/slideDurations=\[16000,6000,4000\]/);
- assert.match(c,/setSlide\(x=>\(x\+1\)%slideDurations.length\),slideDurations\[slide\]/);
- assert.match(c,/showPoster=seasonal&&slide===0/);
- assert.match(c,/showNye=seasonal&&slide===1/);
- assert.match(c,/showEntrance=!seasonal\|\|slide===2/);
- assert.ok(read('public/images/amica-nye-poster-2026.jpg').length>100000);
- assert.match(read('src/index.css','utf8'),/\.amica-poster-slide-link img\{[^}]*object-fit:contain/);
- assert.match(c,/aria-hidden=\{!showPoster\} inert=\{!showPoster\}/);
- assert.match(c,/2027-01-01T03:00:00Z/);
+ const home=read('src/pages/ComingSoonPage.tsx','utf8');
+ const app=read('src/App.tsx','utf8');
+ const html=read('index.html','utf8');
+ assert.doesNotMatch(c,/party-tickets|NyePromotion|2027-01-01T03:00:00Z|NYE poster|Wonderland/);
+ assert.match(c,/slideDurations = \[16000, 6000\]/);
+ assert.match(c,/showHatter = slide === 0/);
+ assert.match(c,/showEntrance = slide === 1/);
+ assert.match(c,/Happy New Year/);
+ assert.match(c,/from all of us at AMICA Soho/);
  assert.match(c,/prefers-reduced-motion/);
+ assert.match(c,/playsInline/);
+ assert.match(c,/muted/);
+ assert.match(c,/amica-hatter-desktop/);
+ assert.match(c,/amica-hatter-mobile/);
  assert.match(c,/amica-entrance-retouched.jpg/);
- assert.match(c,/amica-nye-slide-mobile/);
- assert.match(c,/amica-slide-entrance[^\n]*aria-hidden=\{!showEntrance\} inert=\{!showEntrance\}>\s*\{seasonal&&<NyePromotion \/>\}/);
- assert.match(read('src/App.tsx','utf8'),/currentPage === 'home' &&\s*Date.now\(\) < Date.parse[^\n]*<NyePromotion \/>/);
+ assert.match(c,/aria-hidden=\{!showHatter\} inert=\{!showHatter\}/);
+ assert.match(c,/aria-hidden=\{!showEntrance\} inert=\{!showEntrance\}/);
+ assert.ok(read('public/videos/amica-hatter-desktop.mp4').length>100000);
+ assert.ok(read('public/videos/amica-hatter-mobile.mp4').length>100000);
+ assert.ok(read('public/images/amica-hatter-desktop.jpg').length>20000);
+ assert.ok(read('public/images/amica-hatter-mobile.jpg').length>20000);
+ assert.doesNotMatch(home,/party-tickets|NyePromotion|New Year’s Eve party tickets/);
+ assert.doesNotMatch(app,/NyePromotion|2027-01-01T03:00:00Z/);
+ assert.doesNotMatch(html,/party-tickets|Party tickets £20|NYE party tickets|amica-nye-2026/);
+ assert.match(html,/Happy New Year|AMICA Soho/);
 });
 
 test('all glasses retain the original photo with a consistent frame and subtle pencil overlay',()=>{

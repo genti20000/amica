@@ -76,7 +76,7 @@ export const DrinksFoodPage: React.FC<DrinksFoodPageProps> = ({
           <div className="flex flex-wrap justify-center gap-3"><a href="/pre-theatre#pre-theatre-set-menu" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">View pre-theatre menu</a><a href="/menus" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">All menus</a><a href="/?book=true" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">Book a table</a></div>
         </section>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
-          {[['Illustrated Drinks Menu', '/menus/drinks'], ['Cocktail Menu (PDF)', '/menus/amica-drinks-menu.pdf'], ['Wine List (PDF)', '/menus/amica-wine-list.pdf'], ['Pre-theatre menu (PDF)', '/menus/amica-pre-theatre-set-menu.pdf'], ['NYE dinner menu (PDF; sales closed)', '/menus/amica-nye-2026.pdf'], ['Food Menu (PDF)', '/menus/amica-food-menu.pdf']].map(([label, href]) => (
+          {[['Illustrated Drinks Menu', '/menus/drinks'], ['Cocktail Menu (PDF)', '/menus/amica-drinks-menu.pdf'], ['Wine List (PDF)', '/menus/amica-wine-list.pdf'], ['Pre-theatre menu (PDF)', '/menus/amica-pre-theatre-set-menu.pdf'], ['Food Menu (PDF)', '/menus/amica-food-menu.pdf']].map(([label, href]) => (
             <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="btn-brass-outline px-4 py-2 rounded text-xs uppercase tracking-wider">{label}</a>
           ))}
         </div>

@@ -6,7 +6,6 @@
 import React, { useState, useEffect } from 'react';
 import { PageId, BookingConfirmation } from './types';
 import { Header } from './components/Header';
-import { NyePromotion } from './components/NyePromotion';
 import { Footer } from './components/Footer';
 import { LoginModal } from './components/LoginModal';
 import { AperitivoQuizModal } from './components/AperitivoQuizModal';
@@ -176,10 +175,6 @@ export default function App() {
           onLockSite={handleLockSite}
         />
       )}
-
-      {/* The public landing banner lives on the entrance slide; unlocked home retains its announcement. */}
-      {currentPage === 'home' &&
-        Date.now() < Date.parse('2027-01-01T03:00:00Z') && <NyePromotion />}
 
       {/* Main Content Area */}
       <main id="amica-main" tabIndex={-1} className="w-full flex-1 bg-[#000000]">
