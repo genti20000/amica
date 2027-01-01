@@ -723,22 +723,21 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
   .amica-nye-dinner-first .amica-nye-includes { font-size: 12px; }
 }
 
-/* NYE poster opens the slideshow; the original Wonderland composition and entrance follow. */
-.amica-landing-hero:has(.amica-slideshow:not(.amica-slideshow-ended)){max-width:1120px;padding:0}
+/* Homepage slideshow: Mad Hatter Happy New Year, then the entrance. */
+.amica-landing-hero:has(.amica-slideshow){max-width:1120px;padding:0}
 .amica-slide-stage{position:relative;aspect-ratio:16/9;overflow:hidden;background:#140709;border:1px solid #805b47}
 .amica-slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .48s ease,visibility .48s}
 .amica-slide.is-active{opacity:1;visibility:visible}
-.amica-nye-slide-link{display:block;width:100%;height:100%}
-.amica-slide-poster{background:radial-gradient(ellipse at center,#291012,#100507 72%)}
-.amica-poster-slide-link{display:flex;align-items:center;justify-content:center}
-.amica-poster-slide-link img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
-.amica-poster-slide-link:focus-visible{outline:2px solid #fff1ce;outline-offset:-3px}
-.amica-nye-slide-desktop{display:block;width:100%;height:100%;object-fit:contain}
-.amica-nye-slide-mobile{display:none}
+.amica-slide-hatter{background:#140709}
+.amica-hatter-frame{position:relative;width:100%;height:100%;overflow:hidden}
+.amica-hatter-frame img,.amica-hatter-video{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.amica-hatter-copy{position:absolute;inset:auto 0 0;padding:48px 24px 22px;text-align:center;background:linear-gradient(transparent,rgba(8,3,4,.82) 58%,rgba(8,3,4,.94));pointer-events:none}
+.amica-hatter-kicker{margin:0 0 6px;color:#e8c98e;font-size:11px;font-weight:600;letter-spacing:.28em;text-transform:uppercase}
+.amica-hatter-title{margin:0;font-family:var(--font-serif),Georgia,serif;font-size:clamp(32px,5.4vw,64px);line-height:1.02;font-weight:500;color:#ffe9b8;letter-spacing:.04em;text-shadow:0 2px 18px rgba(0,0,0,.75)}
+.amica-hatter-from{margin:8px 0 0;color:#f0d7a7;font-size:clamp(13px,1.8vw,18px);letter-spacing:.12em;text-transform:uppercase}
 .amica-slide-entrance{background:radial-gradient(ellipse at center,#451a1e,#080505 70%);text-align:center}
-.amica-slideshow:not(.amica-slideshow-ended) .amica-slide-entrance{display:grid;grid-template-rows:auto minmax(0,1fr)}
-.amica-slide-entrance .amica-nye{ text-align:left }
-.amica-slide-entrance .amica-entrance-frame{position:relative;min-height:0;overflow:hidden}
+.amica-slideshow .amica-slide-entrance{display:grid;grid-template-rows:minmax(0,1fr)}
+.amica-slide-entrance .amica-entrance-frame{position:relative;min-height:0;overflow:hidden;height:100%}
 .amica-slide-entrance img{height:100%;width:auto;max-width:100%;margin:auto;object-fit:contain}
 .amica-slide-entrance figcaption{position:absolute;bottom:12px;left:18px;color:#efdab9;font-size:10px;letter-spacing:.17em;text-shadow:0 1px 5px #000}
 .amica-slide-controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:5px;background:#130709;border-bottom:1px solid #805b47}
@@ -746,23 +745,13 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
 .amica-slide-controls button[aria-pressed=true]{border-color:#a57a55;color:#fff1d5}
 .slide-dot{height:6px;width:6px;border-radius:50%;background:#91704e}
 button[aria-pressed=true] .slide-dot{background:#ffde8e}
-.amica-landing-hero:has(.amica-slideshow:not(.amica-slideshow-ended)) .amica-entrance-actions{position:static;max-width:610px;margin:auto;padding:14px 10px}
-.amica-slideshow-ended .amica-slide-stage{aspect-ratio:auto;overflow:visible;border:0}
-.amica-slideshow-ended .amica-slide{position:static;opacity:1;visibility:visible}
-.amica-slideshow-ended .amica-slide img{width:100%;height:auto}
+.amica-landing-hero:has(.amica-slideshow) .amica-entrance-actions{position:static;max-width:610px;margin:auto;padding:14px 10px}
 @media(max-width:767px){
  .amica-slide-stage{aspect-ratio:3/4}
- .amica-nye-slide-desktop{display:none}
- .amica-nye-slide-mobile{display:flex;height:100%;flex-direction:column;background:#23090b;color:#fff1d5}
- .amica-nye-mobile-art{position:relative;flex:1;min-height:0;overflow:hidden;isolation:isolate}
- .amica-nye-mobile-art img{position:absolute;right:0;top:50%;transform:translateY(-50%);max-width:none;width:205%;height:auto;min-height:100%;object-fit:cover;object-position:right center}
- .amica-nye-mobile-art::after{content:"";position:absolute;inset:auto 0 0;height:28%;background:linear-gradient(transparent,#23090b)}
- .amica-nye-mobile-copy{text-align:center;position:relative;padding:3px 10px 15px;background:#23090b}
- .amica-nye-mobile-copy>span:first-child{font-size:9px;letter-spacing:.2em;color:#e8c98e;font-weight:600}
- .amica-nye-mobile-copy strong{display:block;font-family:Georgia,serif;text-transform:uppercase;font-size:clamp(25px,8vw,39px);line-height:1.03;font-weight:400;margin:3px 0}
- .amica-nye-mobile-copy em{display:block;font-family:Georgia,serif;font-size:clamp(17px,5vw,24px);color:#d8a956}
- .amica-nye-mobile-copy p{font-size:clamp(11px,3.4vw,14px);margin:5px 0 8px}
- .amica-nye-mobile-btn{display:block;border:1px solid #d8a956;padding:10px 7px;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#ffdf9e}
+ .amica-hatter-copy{padding:40px 14px 16px}
+ .amica-hatter-kicker{font-size:10px;letter-spacing:.22em}
+ .amica-hatter-title{font-size:clamp(30px,9vw,42px)}
+ .amica-hatter-from{font-size:12px;letter-spacing:.08em}
  .amica-slide-controls{gap:3px}
  .amica-slide-controls button{font-size:10px;padding-inline:6px}
  .amica-slide-entrance figcaption{display:none}
@@ -770,6 +759,3 @@ button[aria-pressed=true] .slide-dot{background:#ffde8e}
 @media(prefers-reduced-motion:reduce){.amica-slide{transition:none}}
 
 .amica-drinks-direct{max-width:calc(100% - 112px);margin:auto;width:100%;min-height:44px;font-size:12px;letter-spacing:.06em;}
-
-.amica-nye-slide-link{position:relative}
-.amica-nye-sales-closed{position:absolute;bottom:0;left:0;right:0;z-index:5;padding:12px 10px;text-align:center;background:#180307;color:#ffe2a7;border-top:1px solid #dfbe7b;font-size:clamp(10px,2vw,16px);font-weight:800;letter-spacing:.06em;line-height:1.35}
