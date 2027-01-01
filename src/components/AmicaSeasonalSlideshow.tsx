@@ -16,7 +16,7 @@ function useMedia(query: string) {
   return matches;
 }
 
-function HatterHero({ active }: { active: boolean }) {
+function HatterHero({ active, paused }: { active: boolean; paused: boolean }) {
   const mobile = useMedia(mobileQuery);
   const reducedMotion = useMedia(reducedMotionQuery);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -27,12 +27,12 @@ function HatterHero({ active }: { active: boolean }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video || reducedMotion) return;
-    if (active) {
+    if (active && !paused) {
       video.play().catch(() => undefined);
     } else {
       video.pause();
     }
-  }, [active, reducedMotion, mobile]);
+  }, [active, paused, reducedMotion, mobile]);
 
   return (
     <div className="amica-hatter-frame">
@@ -53,7 +53,7 @@ function HatterHero({ active }: { active: boolean }) {
           muted
           playsInline
           loop
-          autoPlay={active}
+          autoPlay={active && !paused}
           preload={active ? 'auto' : 'metadata'}
           aria-label="The Mad Hatter cheering in AMICA Soho"
         >
@@ -110,7 +110,7 @@ export function AmicaSeasonalSlideshow() {
     >
       <div className="amica-slide-stage">
         <div className={'amica-slide amica-slide-hatter' + (showHatter ? ' is-active' : '')} aria-hidden={!showHatter} inert={!showHatter}>
-          <HatterHero active={showHatter} />
+          <HatterHero active={showHatter} paused={paused} />
         </div>
         <div className={'amica-slide amica-slide-entrance' + (showEntrance ? ' is-active' : '')} aria-hidden={!showEntrance} inert={!showEntrance}>
           <figure className="amica-entrance-frame">

@@ -34,6 +34,8 @@ test('homepage slideshow shows the Hatter greeting then Entrance, without NYE ti
  assert.match(c,/prefers-reduced-motion/);
  assert.match(c,/playsInline/);
  assert.match(c,/muted/);
+ assert.match(c,/paused=\{paused\}/);
+ assert.match(c,/active && !paused/);
  assert.match(c,/amica-hatter-desktop/);
  assert.match(c,/amica-hatter-mobile/);
  assert.match(c,/amica-entrance-retouched.jpg/);
