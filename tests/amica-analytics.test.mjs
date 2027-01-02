@@ -131,3 +131,20 @@ test('new party-only page uses the existing consent and sanitisation on both off
   assert.doesNotMatch(JSON.stringify(events),/email|session_id|secret/);
  }
 });
+
+test('cookie choices and settings stay in the normal document flow on marketing, ticket and booking pages',()=>{
+  for(const [path,query] of [['/',''],['/','?book=true'],['/tickets',''],['/party-tickets',''],['/pre-theatre','']]){
+    const s=simulate('www.amicasoho.com',path,'',query);
+    const wrap=s.children[0],panel=wrap.kids[0];
+    assert.match(wrap.style.cssText,/position:static/);
+    assert.doesNotMatch(wrap.style.cssText,/position:fixed|z-index|position:absolute|position:sticky/);
+    assert.equal(panel.hidden,false);
+    assert.equal(panel.kids[4].href,'https://policies.google.com/privacy');
+    assert.equal(s.scripts.length,0);
+    s.click('Essential only');
+    assert.equal(panel.hidden,true);
+    s.click('Cookie settings');
+    assert.equal(panel.hidden,false);
+    assert.equal(s.scripts.length,0);
+  }
+});
