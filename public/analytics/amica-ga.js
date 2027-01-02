@@ -186,35 +186,35 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;
-    b.style.cssText = 'border:1px solid #b8a16d;border-radius:5px;padding:8px 10px;font:inherit;cursor:pointer;color:' + (primary ? '#18130d' : '#fdfbf7') + ';background:' + (primary ? '#e0c894' : '#201d1b');
+    b.style.cssText = 'border:1px solid #b8a16d;border-radius:5px;padding:5px 8px;min-height:32px;font:inherit;cursor:pointer;color:' + (primary ? '#18130d' : '#fdfbf7') + ';background:' + (primary ? '#e0c894' : '#201d1b');
     return b;
   }
   function ui() {
     if (suspended) return;
     wrap = document.createElement('aside');
     wrap.setAttribute('aria-label', 'AMICA cookie preferences');
-    wrap.style.cssText = 'position:fixed;z-index:2147483640;left:12px;bottom:calc(78px + env(safe-area-inset-bottom, 0px));max-width:calc(100vw - 24px);font:13px/1.45 system-ui,sans-serif;color:#fdfbf7;';
+    wrap.style.cssText = 'box-sizing:border-box;position:static;width:100%;max-width:960px;margin:0 auto;padding:6px 12px calc(92px + env(safe-area-inset-bottom, 0px));font:12px/1.4 system-ui,sans-serif;color:#fdfbf7;text-align:center;';
     var panel = document.createElement('div');
-    panel.style.cssText = 'box-sizing:border-box;width:320px;max-width:100%;padding:13px;background:#161314;border:1px solid #b8a16d;border-radius:8px;box-shadow:0 10px 24px #0008;margin-bottom:8px;';
+    panel.style.cssText = 'box-sizing:border-box;width:100%;padding:7px 8px;background:#161314;border:1px solid #6e5d44;border-radius:5px;margin:0 auto 4px;text-align:center;';
     var heading = document.createElement('strong');
     heading.textContent = 'Cookie preferences';
     var text = document.createElement('p');
-    text.textContent = 'Essential cookies keep AMICA working securely. Optional Google Analytics measures visits and booking activity. No advertising cookies or personal contact details sent.';
-    text.style.margin = '6px 0 12px';
+    text.textContent = 'Essential cookies keep AMICA working. Optional Google Analytics measures visits and booking activity. No advertising cookies or contact details.';
+    text.style.margin = '2px 0 5px';
     var actions = document.createElement('div');
-    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;';
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:320px;margin:0 auto;';
     var no = button('Essential only', true);
     var yes = button('Allow analytics', true);
     no.style.cssText += ';flex:1;white-space:nowrap';
     yes.style.cssText += ';flex:1;white-space:nowrap';
     var manage = button('Cookie settings', false);
-    manage.style.cssText += ';font-size:11px;padding:4px 7px;opacity:.88;';
+    manage.style.cssText += ';font-size:11px;padding:3px 7px;min-height:32px;opacity:.88;';
     manage.setAttribute('aria-expanded', 'false');
     manage.setAttribute('aria-controls', 'amica-cookie-panel');
     panel.setAttribute('id', 'amica-cookie-panel');
     var note = document.createElement('small');
     note.textContent = 'Your choice is remembered for 180 days. Change it at any time in Cookie settings.';
-    note.style.cssText = 'display:block;margin-top:8px;color:#d0c5b0;font-size:11px';
+    note.style.cssText = 'display:block;margin-top:4px;color:#d0c5b0;font-size:11px';
     var show = function (visible) {
       panel.hidden = !visible;
       manage.setAttribute('aria-expanded', String(visible));
@@ -226,6 +226,13 @@
     panel.appendChild(text);
     panel.appendChild(actions);
     panel.appendChild(note);
+    var privacy = document.createElement('a');
+    privacy.href = 'https://policies.google.com/privacy';
+    privacy.textContent = 'Google privacy policy';
+    privacy.target = '_blank';
+    privacy.rel = 'noopener noreferrer';
+    privacy.style.cssText = 'display:inline-block;margin:3px 0 0;color:#e0c894;text-decoration:underline;font-size:11px;';
+    panel.appendChild(privacy);
     actions.appendChild(no);
     actions.appendChild(yes);
     wrap.appendChild(panel);
