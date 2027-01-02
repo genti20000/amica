@@ -723,18 +723,14 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
   .amica-nye-dinner-first .amica-nye-includes { font-size: 12px; }
 }
 
-/* Homepage slideshow: Mad Hatter Happy New Year, then the entrance. */
+/* Homepage slideshow: New Year cocktail artwork, then the entrance. */
 .amica-landing-hero:has(.amica-slideshow){max-width:1120px;padding:0}
 .amica-slide-stage{position:relative;aspect-ratio:16/9;overflow:hidden;background:#140709;border:1px solid #805b47}
 .amica-slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .48s ease,visibility .48s}
 .amica-slide.is-active{opacity:1;visibility:visible}
-.amica-slide-hatter{background:#140709}
-.amica-hatter-frame{position:relative;width:100%;height:100%;overflow:hidden}
-.amica-hatter-frame img,.amica-hatter-video{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
-.amica-hatter-copy{position:absolute;inset:auto 0 0;padding:48px 24px 22px;text-align:center;background:linear-gradient(transparent,rgba(8,3,4,.82) 58%,rgba(8,3,4,.94));pointer-events:none}
-.amica-hatter-kicker{margin:0 0 6px;color:#e8c98e;font-size:11px;font-weight:600;letter-spacing:.28em;text-transform:uppercase}
-.amica-hatter-title{margin:0;font-family:var(--font-serif),Georgia,serif;font-size:clamp(32px,5.4vw,64px);line-height:1.02;font-weight:500;color:#ffe9b8;letter-spacing:.04em;text-shadow:0 2px 18px rgba(0,0,0,.75)}
-.amica-hatter-from{margin:8px 0 0;color:#f0d7a7;font-size:clamp(13px,1.8vw,18px);letter-spacing:.12em;text-transform:uppercase}
+ .amica-slide-cocktails{background:#140709}
+.amica-cocktail-frame{display:block;width:100%;height:100%}
+.amica-cocktail-frame img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
 .amica-slide-entrance{background:radial-gradient(ellipse at center,#451a1e,#080505 70%);text-align:center}
 .amica-slideshow .amica-slide-entrance{display:grid;grid-template-rows:minmax(0,1fr)}
 .amica-slide-entrance .amica-entrance-frame{position:relative;min-height:0;overflow:hidden;height:100%}
@@ -747,11 +743,7 @@ html:has(.amica-landing) { scroll-padding-bottom: calc(80px + max(12px, env(safe
 button[aria-pressed=true] .slide-dot{background:#ffde8e}
 .amica-landing-hero:has(.amica-slideshow) .amica-entrance-actions{position:static;max-width:610px;margin:auto;padding:14px 10px}
 @media(max-width:767px){
- .amica-slide-stage{aspect-ratio:3/4}
- .amica-hatter-copy{padding:40px 14px 16px}
- .amica-hatter-kicker{font-size:10px;letter-spacing:.22em}
- .amica-hatter-title{font-size:clamp(30px,9vw,42px)}
- .amica-hatter-from{font-size:12px;letter-spacing:.08em}
+ .amica-slide-stage{aspect-ratio:2/3}
  .amica-slide-controls{gap:3px}
  .amica-slide-controls button{font-size:10px;padding-inline:6px}
  .amica-slide-entrance figcaption{display:none}
